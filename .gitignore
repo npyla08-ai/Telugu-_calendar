@@ -1,0 +1,23 @@
+# Dependencies & virtual environments
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Next.js build & dev artifacts
+frontend/.next/
+frontend/out/
+frontend/tsconfig.tsbuildinfo
+
+# Environment & local databases
+.env
+.env.local
+backend/data/*.db
+backend/data/*.sqlite*
+
+# Large NASA JPL ephemeris binary (download via Skyfield Loader; see README.md)
+backend/data/ephemeris/*.bsp
+
+# OS files
+.DS_Store

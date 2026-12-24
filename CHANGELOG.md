@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to **తెలుగు కాలమానం (Telugu Kaalamaanam)** will be documented in this file.
+
+## [1.0.0] - 2026-12-24
+### Added
+- **Phase 1 (Frontend Foundation):** Production Next.js 15 + React 19 + TypeScript + Tailwind CSS v4 frontend in `frontend/` with Cosmic Dark/Light themes, Telugu (`te`) & English (`en`) localization, worldwide location selector, and all six active modules.
+- **Archive:** Preserved original `v0.1.1` prototype in `archive/original-prototype/` and deferred `jathakam` & `muhurthalu` modules in `archive/jathakam/` and `archive/muhurthalu/`.
+- **Phase 2 (Astronomical Engine):** Shared Drik Ganitha engine using **Skyfield (MIT)** + **NASA JPL DE440s** (`de440s.bsp`, 1849–2150 CE), Lahiri (Chitra Paksha) Ayanamsa with IAU precession & nutation, Brent's root-finding with 360° wraparound handling, and polar sunrise/sunset handling.
+- **Phase 3 (Telugu Calendar & Panchangam):** Amanta lunar month determination, Adhika/Kshaya Masam detection, Ugadi Samvatsara boundaries, 5 Panchangam limbs + daily timings (Rahu Kalam, Yamagandam, Gulika Kalam, Abhijit Muhurtham, Durmuhurtham, Varjyam, Amrita Ghadiyalu), and Gregorian + Telugu calendar endpoints.
+- **Phase 4 (Live Lunar Clock):** Read-only `LiveLunarClock` component synced to `/api/v1/lunar-clock` with server-offset countdown, real lunar illumination visualization, tab-visibility resync, and explicit offline/expired error handling (demo slider removed).
+- **Phase 5 (Birthday Finder & Two-Way Converter):** Historical IANA timezone birth Panchangam, honest partial output when birth time is omitted, 10-year `JANMA_TITHI` and `JANMA_NAKSHATRA` recurrence, and Gregorian ↔ Telugu conversion with ambiguity detection.
+- **Phase 6 (Festivals & Vrathams):** Astronomically computed festival engine covering all 19 documented festivals (Sunrise, Madhyahna, Aparahna, Pradosha, Nishita, Solar Ingress, Dhanurmasa rules).
+- **Phase 7 (Family Profiles & Privacy):** JWT + bcrypt authentication, private CRUD family profiles, `/api/v1/family/events`, PostgreSQL migration `database/migrations/001_initial_schema.sql`, and full account deletion.
+- **Phase 8 (Optimization & Security):** Cached lunation scanning, fast sunrise grid queries, rate limiting, security headers, and full frontend + backend automated test suites.
+
+## [0.1.1] - 2026-12-24 (Original Prototype)
+- Initial dependency-free HTML/CSS/JS prototype with 8 routes and interactive demo lunar clock slider.

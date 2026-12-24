@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>తెలుగు కాలమానం — Architecture &amp; Technical Reference</title>
+  <style>
+    :root {
+      --bg: #090F20;
+      --panel: #111A30;
+      --gold: #DFBD78;
+      --text: #F0EEE8;
+      --muted: #9BA9C0;
+      --line: #29334A;
+      --green: #81C5A3;
+      --amber: #E3AA67;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans Telugu", "Inter", system-ui, -apple-system, sans-serif;
+      line-height: 1.65;
+      padding: 24px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      background: radial-gradient(ellipse at 90% 25%, #2b3856, var(--panel) 70%);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 24px;
+    }
+    h1, h2, h3 { color: var(--gold); margin-top: 0; }
+    h1 { font-size: 30px; margin-bottom: 6px; }
+    h2 { font-size: 20px; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-top: 8px; }
+    .subtitle { color: var(--muted); font-size: 14px; margin: 0; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+    th { background: rgba(223, 189, 120, 0.10); color: var(--gold); }
+    code, pre {
+      background: #060a16;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+    }
+    code { padding: 2px 6px; color: var(--gold); }
+    pre { padding: 14px; overflow-x: auto; color: var(--text); }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(129, 197, 163, 0.15);
+      color: var(--green);
+    }
+    .badge-warn {
+      background: rgba(227, 170, 103, 0.15);
+      color: var(--amber);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .note { border-left: 4px solid var(--gold); padding: 10px 14px; background: rgba(223, 189, 120, 0.06); border-radius: 8px; font-size: 14px; color: var(--muted); }
+    footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 28px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>☾ తెలుగు కాలమానం — Architecture &amp; Technical Reference</h1>
+      <p class="subtitle">కాలం · ఖగోళం · సంప్రదాయం · Version 1.0.0 · Living Reference Document (Last Updated: 2026-12-24)</p>
+    </header>
+
+    <section class="card">
+      <h2>1. Phase-by-Phase History (Phases 0–8)</h2>
+      <table>
+        <thead>
+          <tr><th>Phase</th><th>Scope</th><th>Implemented Deliverables</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Phase 0 &amp; Archive</td><td>Spec &amp; Archive</td><td>Preserved <code>v0.1.1</code> prototype in <code>archive/original-prototype/</code>; archived deferred Jathakam &amp; Muhurthalu plans in <code>archive/</code>; created <code>docs/</code>.</td><td><span class="badge">Done</span></td></tr>
+          <tr><td>Phase 1</td><td>Frontend Foundation</td><td>Next.js 15, React 19, TypeScript, Tailwind CSS v4, Cosmic Dark/Light themes, Telugu/English toggle, location selector, 6 active modules.</td><td><span class="badge">Done</span></td></tr>
+          <tr><td>Phase 2</td><td>Astronomical Engine</td><td>Skyfield (MIT) + NASA JPL DE440s (1849–2150), Lahiri Ayanamsa with IAU precession &amp; nutation, Brent root-finding, polar guards.</td><td><span class="badge">Done</span></td></tr>
+          <tr><td>Phase 3</td><td>Calendar &amp; Panchangam</td><td>Amanta months, Adhika/Kshaya Masam, Ugadi boundary, 5 limbs, Rahu/Yama/Gulika/Abhijit/Durmuhurtham/Varjyam/Amrita timings.</td><td><span class="badge">Done</span></td></tr>
+          <tr><td>Phase 4</td><td>Live Lunar Clock</td><td>Slider removed; read-only automatic Tithi progress ring, server time offset sync, 1s local countdown, tab-wakeup refresh, offline/expired guards.</td><td><span class="badge">Done</span></td></tr>
+          <tr><td>Phase 5</td><td>Birthday &amp; Converter</td><td>Historical IANA TZ + DST, honest unknown-time <code>PARTIAL</code> results, 10-year Tithi/Nakshatra recurrence, two-way Gregorian ↔ Telugu converter.</td><td><span class="badge">Done</span></td></tr>
+          <tr><td>Phase 6</td><td>Festivals &amp; Vrathams</td><td>Rule-driven engine computing all 19 documented festivals dynamically (Sunrise, Madhyahna, Aparahna, Pradosha, Nishita, Solar Ingress, Dhanurmasa).</td><td><span class="badge">Done</span></td></tr>
+          <tr><td>Phase 7</td><td>Family &amp; Privacy</td><td><code>bcrypt</code> + <code>PyJWT</code> auth, per-user isolated family CRUD, <code>/api/v1/family/events</code>, account deletion cascade, PostgreSQL migration.</td><td><span class="badge">Done</span></td></tr>
+          <tr><td>Phase 8</td><td>Optimization &amp; QA</td><td>Lunation caching, fast sunrise grid lookups, rate limiting, security headers; Vitest (4/4), Next build, and Pytest (20/20) passing.</td><td><span class="badge">Done</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>2. Tech Stack &amp; Design Decisions</h2>
+      <div class="grid">
+        <div>
+          <h3>Frontend</h3>
+          <ul>
+            <li><strong>Next.js 15 (App Router) + React 19 + TypeScript:</strong> Modular routing for the 6 active views and strict API contracts (<code>src/types/calendar.ts</code>).</li>
+            <li><strong>Tailwind CSS v4 + CSS Variables:</strong> Dynamic Dark (<code>#090F20</code>) &amp; Light (<code>#F7F4ED</code>) themes via <code>data-theme</code>.</li>
+            <li><strong>Noto Sans Telugu + Inter:</strong> Configured with <code>1.4–1.55</code> line-height so Telugu conjuncts (<code>ఒత్తులు</code>) never clip.</li>
+            <li><strong>Vitest + Testing Library:</strong> Component &amp; lunar clock verification.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Backend &amp; Astronomy</h3>
+          <ul>
+            <li><strong>Python 3.13 + FastAPI + Pydantic v2:</strong> Validated REST endpoints (<code>/api/v1/*</code>) and OpenAPI schema.</li>
+            <li><strong>Skyfield (MIT) + JPL DE440s (Public Domain):</strong> Chosen over <code>pyswisseph</code> (AGPLv3) for commercial-safe production deployment; cross-validated against Swiss Ephemeris in tests (&lt; 0.002° tolerance).</li>
+            <li><strong>Pure-Python Brent's Method:</strong> Exact boundary timestamps (~8.6 ms tolerance) handling 360° wraparound.</li>
+            <li><strong>Security:</strong> <code>bcrypt</code> + <code>PyJWT</code> (HS256), sliding-window IP rate limiter, CORS, and security headers.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. Database Choice &amp; Schema (2 Active ORM Tables / 7 SQL Migration Tables)</h2>
+      <p class="note">
+        <strong>Runtime vs. Production Schema:</strong> Local dev uses <strong>SQLite</strong> (<code>telugu_kaalamaanam.db</code>) via <strong>SQLAlchemy 2.0 ORM</strong> with <strong>2 active tables</strong> (<code>users</code>, <code>family_members</code>). Production PostgreSQL / Supabase targets <strong>7 tables</strong> defined in <code>database/migrations/001_initial_schema.sql</code>.
+      </p>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Table</th><th>Status</th><th>Columns &amp; Purpose</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td><code>users</code></td><td><span class="badge">Active ORM</span></td><td><code>id</code> (PK), <code>email</code> (unique), <code>password_hash</code>, <code>preferred_language</code>, <code>preferred_theme</code>, <code>preferred_location_id</code> (FK), <code>created_at</code>.</td></tr>
+          <tr><td>2</td><td><code>family_members</code></td><td><span class="badge">Active ORM</span></td><td><code>id</code> (PK), <code>user_id</code> (FK → users CASCADE), <code>name</code>, <code>relationship</code>, <code>birth_date</code>, <code>birth_time</code>, <code>birth_location_id</code>, <code>birth_city</code>, <code>birthday_observance_method</code>, <code>anniversary_date</code>, <code>reminders_enabled</code>, <code>created_at</code>, <code>updated_at</code>.</td></tr>
+          <tr><td>3</td><td><code>locations</code></td><td><span class="badge badge-warn">SQL Migration</span></td><td><code>id</code> (PK), <code>city</code>, <code>city_te</code>, <code>country</code>, <code>country_te</code>, <code>latitude</code>, <code>longitude</code>, <code>timezone</code>.</td></tr>
+          <tr><td>4</td><td><code>personal_events</code></td><td><span class="badge badge-warn">SQL Migration</span></td><td><code>id</code> (PK), <code>user_id</code> (FK), <code>family_member_id</code> (FK), <code>event_type</code>, <code>event_name</code>, <code>recurrence_rule</code>, <code>observance_convention</code>, <code>created_at</code>.</td></tr>
+          <tr><td>5</td><td><code>reminders</code></td><td><span class="badge badge-warn">SQL Migration</span></td><td><code>id</code> (PK), <code>user_id</code> (FK), <code>event_id</code> (FK), <code>scheduled_at</code>, <code>delivery_method</code>, <code>enabled</code>, <code>delivery_status</code>, unique deduplication index.</td></tr>
+          <tr><td>6</td><td><code>festival_rules</code></td><td><span class="badge badge-warn">SQL Migration</span></td><td><code>id</code> (PK), <code>canonical_name</code>, <code>telugu_name</code>, <code>category</code>, <code>rule_version</code>, <code>regional_convention</code>, <code>rule_definition</code> (JSONB).</td></tr>
+          <tr><td>7</td><td><code>calculation_cache</code></td><td><span class="badge badge-warn">SQL Migration</span></td><td><code>cache_key</code> (PK), <code>calculation_type</code>, <code>engine_version</code>, <code>convention_version</code>, <code>calculated_data</code> (JSONB), <code>expires_at</code>.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>4. System Architecture &amp; Data Flow</h2>
+      <pre>
+[User Browser: Next.js 15 / React 19]
+   ├── AppProvider Context (lang, theme, location, selectedDate, authToken)
+   ├── AppShell (Header, Location Search, Language/Theme toggles, 240px Sidebar)
+   ├── Routes: /, /calendar, /panchangam, /birthday, /converter, /festivals, /family
+   └── src/lib/api.ts ──── HTTP JSON + Bearer JWT ────▶ [FastAPI Backend: /api/v1/*]
+                                                          ├── Security Middleware (CORS, Rate Limit, Headers)
+                                                          ├── Pydantic v2 Request/Response Validation
+                                                          ├── Services (calendar, panchangam, birthdays, festivals, family)
+                                                          ├── Shared Astronomical Engine (Skyfield + DE440s + Brent)
+                                                          ├── Canonical Knowledge Base (IDs ↔ te/en labels)
+                                                          └── SQLAlchemy ORM ──▶ SQLite (dev) / PostgreSQL (prod)
+      </pre>
+    </section>
+
+    <section class="card">
+      <h2>5. Frontend Routes, Backend Endpoints &amp; Button Control Flow</h2>
+      <div class="grid">
+        <div>
+          <h3>Frontend Routes (6 Active Modules)</h3>
+          <ul>
+            <li><code>/</code> &amp; <code>/calendar</code> — Monthly Gregorian &amp; Telugu Calendar + Live Lunar Clock + Daily Panchangam + Upcoming Festivals &amp; Family Events</li>
+            <li><code>/panchangam</code> — Full 5-limb Panchangam, transitions, and daily timings</li>
+            <li><code>/birthday</code> — Telugu Birthday Finder &amp; 10-year projections</li>
+            <li><code>/converter</code> — Two-Way Gregorian ↔ Telugu Converter</li>
+            <li><code>/festivals</code> — Rule-driven Festivals &amp; Vrathams</li>
+            <li><code>/family</code> — Authenticated private family profiles</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Backend API Endpoints (19 Routes under <code>/api/v1</code>)</h3>
+          <ul>
+            <li><strong>Core:</strong> <code>GET /health</code>, <code>GET /locations/search</code></li>
+            <li><strong>Astronomy/Calendar:</strong> <code>GET /lunar-clock</code>, <code>GET /panchangam</code>, <code>GET /calendar/gregorian</code>, <code>GET /calendar/telugu</code>, <code>GET /festivals</code></li>
+            <li><strong>Birthdays/Converter:</strong> <code>POST /convert/gregorian</code>, <code>POST /convert/telugu</code>, <code>POST /birthday/calculate</code>, <code>POST /birthday/upcoming</code></li>
+            <li><strong>Auth/Family:</strong> <code>POST /auth/register</code>, <code>POST /auth/login</code>, <code>DELETE /auth/account</code>, <code>GET /family</code>, <code>POST /family</code>, <code>PATCH /family/{id}</code>, <code>DELETE /family/{id}</code>, <code>GET /family/events</code></li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>What Calls What When the User Presses Buttons</h3>
+      <ul>
+        <li><strong>Location Selector:</strong> Calls <code>GET /locations/search</code> → updates <code>AppProvider.location</code> + <code>localStorage</code> → triggers Calendar, Panchangam, Festivals, and Live Lunar Clock re-fetches.</li>
+        <li><strong>Language / Theme Buttons:</strong> Updates <code>AppProvider</code> + <code>localStorage</code> and <code>html[lang]</code> / <code>html[data-theme]</code> purely client-side.</li>
+        <li><strong>Gregorian / Telugu Switch, ‹ / ›, Today, Date Cell:</strong> Switches between <code>GET /calendar/gregorian</code> and <code>GET /calendar/telugu</code>; selecting a day fetches <code>GET /panchangam</code> without disturbing the Live Lunar Clock.</li>
+        <li><strong>Live Lunar Clock:</strong> Fetches <code>GET /lunar-clock</code> on mount, location change, tab <code>visibilitychange</code>, and when <code>tithi_end_utc</code> passes; runs a 1s local countdown using <code>server_time_utc - Date.now()</code>.</li>
+        <li><strong>Birthday / Converter Submit:</strong> Dispatches <code>POST /birthday/calculate</code> + <code>POST /birthday/upcoming</code> or <code>POST /convert/*</code> to compute astronomical results via Skyfield + Brent root-finding.</li>
+        <li><strong>My Family Auth &amp; CRUD:</strong> Stores JWT in <code>sessionStorage</code>; sends Bearer token to <code>/family*</code> endpoints where <code>get_current_user()</code> enforces strict <code>user_id</code> isolation.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>6. Living Document Update Log</h2>
+      <ul>
+        <li><strong>2026-12-24 (v1.0.0):</strong> Created initial architecture, schema, routes, and control-flow reference. Update this file alongside <code>README.md</code> and <code>CHANGELOG.md</code> whenever changes are made.</li>
+      </ul>
+    </section>
+
+    <footer>తెలుగు కాలమానం · Architecture &amp; Technical Reference · v1.0.0</footer>
+  </div>
+</body>
+</html>

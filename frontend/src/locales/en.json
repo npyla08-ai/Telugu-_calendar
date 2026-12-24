@@ -1,0 +1,121 @@
+{
+  "appName": "Telugu Kaalamaanam",
+  "appEnglishName": "తెలుగు కాలమానం",
+  "tagline": "Time · Astronomy · Tradition",
+  "nav": {
+    "calendar": "Calendar",
+    "panchangam": "Panchangam",
+    "birthday": "Birthday Finder",
+    "converter": "Date Converter",
+    "festivals": "Festivals",
+    "family": "My Family"
+  },
+  "controls": {
+    "languageToggle": "తెలుగు",
+    "themeLight": "Light theme",
+    "themeDark": "Dark theme",
+    "locationLabel": "Location",
+    "today": "Today",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "gregorianMode": "Gregorian",
+    "teluguLunarMode": "Telugu Lunar",
+    "submit": "Calculate",
+    "loading": "Calculating...",
+    "retry": "Retry"
+  },
+  "status": {
+    "backendUnavailable": "Unable to reach the astronomical calculation service. Live data is unavailable.",
+    "clockUnavailable": "Live Lunar Clock data is currently unavailable. Reconnecting...",
+    "clockExpired": "Previous Tithi interval ended. Refreshing astronomical boundaries...",
+    "noDataFabricated": "No synthetic or hardcoded lunar data is displayed when calculation is unavailable."
+  },
+  "lunarClock": {
+    "title": "Live Lunar Clock",
+    "subtitle": "Automatic astronomical Tithi tracker",
+    "start": "Start",
+    "end": "End",
+    "remaining": "Time remaining",
+    "nextTithi": "Next Tithi",
+    "timezone": "Timezone",
+    "illumination": "Illumination"
+  },
+  "calendar": {
+    "weekdays": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    "selectedDate": "Selected Date Details",
+    "adhika": "Adhika",
+    "repeated": "Repeated sunrise Tithi",
+    "skipped": "Skipped sunrise Tithi",
+    "upcomingFestivals": "Upcoming Festivals",
+    "upcomingFamily": "Upcoming Family Events",
+    "fullPanchangam": "Open Full Panchangam"
+  },
+  "panchangam": {
+    "title": "Daily Panchangam",
+    "subtitle": "Drik Ganitha astronomical Panchangam",
+    "tithi": "Tithi",
+    "vara": "Vara",
+    "nakshatra": "Nakshatra",
+    "yoga": "Yoga",
+    "karana": "Karana",
+    "samvatsaram": "Samvatsaram",
+    "shakaYear": "Shaka Year",
+    "masam": "Masam",
+    "paksham": "Paksham",
+    "ruthuvu": "Ruthuvu",
+    "ayanam": "Ayanam",
+    "sunrise": "Sunrise",
+    "sunset": "Sunset",
+    "moonrise": "Moonrise",
+    "moonset": "Moonset",
+    "atSunrise": "At local sunrise",
+    "atCurrent": "At current instant",
+    "transitions": "Transition Windows",
+    "timings": "Daily Observance Timings",
+    "rahuKalam": "Rahu Kalam",
+    "yamagandam": "Yamagandam",
+    "gulikaKalam": "Gulika Kalam",
+    "varjyam": "Varjyam",
+    "durmuhurtham": "Durmuhurtham",
+    "amrita": "Amrita Ghadiyalu",
+    "abhijit": "Abhijit Muhurtham"
+  },
+  "birthday": {
+    "title": "Telugu Birthday Finder",
+    "subtitle": "Find your Janma Tithi, Janma Nakshatra, and future annual Telugu birthdays",
+    "birthDate": "Gregorian Birth Date",
+    "birthTime": "Birth Time (optional)",
+    "birthTimeHelp": "Leave blank if unknown — sunrise reference and all transitions on that day will be shown.",
+    "birthPlace": "Birthplace",
+    "tradition": "Annual Birthday Tradition",
+    "tithiTradition": "Janma Tithi based",
+    "nakshatraTradition": "Janma Nakshatra based",
+    "rashi": "Janma Rashi",
+    "pada": "Pada",
+    "upcomingTitle": "Upcoming Telugu Birthdays"
+  },
+  "converter": {
+    "title": "Two-Way Date Converter",
+    "subtitle": "Gregorian ↔ Telugu Amanta Lunar Calendar",
+    "gregorianToTelugu": "Gregorian → Telugu",
+    "teluguToGregorian": "Telugu → Gregorian",
+    "yearRange": "Gregorian Year (for Samvatsara disambiguation)",
+    "adhikaMasam": "Adhika Masam",
+    "timeOptional": "Time (optional)"
+  },
+  "festivals": {
+    "title": "Festivals & Vrathams",
+    "subtitle": "Rule-driven Telugu festivals calculated from astronomical boundaries",
+    "allCategories": "All"
+  },
+  "family": {
+    "title": "My Family",
+    "subtitle": "Private family profiles, Telugu birthdays, and opt-in reminders",
+    "signInRequired": "Sign in to store and view private family profiles.",
+    "name": "Name",
+    "relationship": "Relationship",
+    "anniversary": "Anniversary Date (optional)",
+    "reminders": "Opt-in Reminders",
+    "addMember": "Add Family Member"
+  }
+}
