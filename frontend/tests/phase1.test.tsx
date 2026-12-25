@@ -200,6 +200,8 @@ describe("Phase 1 Frontend Foundation", () => {
     expect(html).toContain("Ravi");
     expect(html).toContain("data:image/jpeg;base64,AAAA");
     expect(html).toContain("ఏప్రిల్ 2026");
+    expect(html).toContain("break-inside: avoid");
+    expect(html).toContain('class="cover-page"');
     expect(html).not.toContain("ప్రత్యక్ష తిథి చక్రం");
     expect(html).not.toContain("దిన పంచాంగం");
     expect(html).not.toContain("తేదీ మార్పిడి");

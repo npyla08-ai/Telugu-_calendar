@@ -56,6 +56,7 @@ export function CalendarDashboard() {
   const [mode, setMode] = useState<"gregorian" | "telugu">("gregorian");
   const [viewYear, setViewYear] = useState<number>(initialDate.y);
   const [viewMonth, setViewMonth] = useState<number>(initialDate.m);
+  const [exportYear, setExportYear] = useState<number>(initialDate.y);
   const [teluguMasam, setTeluguMasam] = useState<string>("CHAITRAM");
   const [teluguAdhika, setTeluguAdhika] = useState<boolean>(false);
 
@@ -240,25 +241,29 @@ export function CalendarDashboard() {
     setSelectedDate(iso);
   };
 
-  const fetchWholeYearBundle = useCallback(async () => {
-    const [months, festRes, famRes] = await Promise.all([
-      Promise.all(
-        Array.from({ length: 12 }, (_, idx) =>
-          api.getGregorianCalendar(viewYear, idx + 1, location)
-        )
-      ),
-      api.getFestivals(viewYear, location),
-      api
-        .getFamilyEvents(location, viewYear)
-        .catch(() => ({ events: familyEvents })),
-    ]);
-    return {
-      year: viewYear,
-      months,
-      familyEvents: famRes.events,
-      festivals: festRes.festivals,
-    };
-  }, [viewYear, location, familyEvents]);
+  const fetchWholeYearBundle = useCallback(
+    async (targetYear: number) => {
+      const clampedYear = Math.max(1850, Math.min(2150, targetYear));
+      const [months, festRes, famRes] = await Promise.all([
+        Promise.all(
+          Array.from({ length: 12 }, (_, idx) =>
+            api.getGregorianCalendar(clampedYear, idx + 1, location)
+          )
+        ),
+        api.getFestivals(clampedYear, location),
+        api
+          .getFamilyEvents(location, clampedYear)
+          .catch(() => ({ events: [] as FamilyCalendarEvent[] })),
+      ]);
+      return {
+        year: clampedYear,
+        months,
+        familyEvents: famRes.events,
+        festivals: festRes.festivals,
+      };
+    },
+    [location]
+  );
 
   useEffect(() => {
     if (!pendingYearPrint || !wholeYearBundle) return;
@@ -284,7 +289,7 @@ export function CalendarDashboard() {
     setPrintingYear(true);
     setCalError(null);
     try {
-      const bundle = await fetchWholeYearBundle();
+      const bundle = await fetchWholeYearBundle(exportYear);
       setWholeYearBundle(bundle);
       setPrintScope("year");
       setPendingYearPrint(true);
@@ -299,7 +304,7 @@ export function CalendarDashboard() {
     setDownloadingYear(true);
     setCalError(null);
     try {
-      const bundle = await fetchWholeYearBundle();
+      const bundle = await fetchWholeYearBundle(exportYear);
       setWholeYearBundle(bundle);
       const htmlDoc = buildWholeYearPrintableHtml({
         year: bundle.year,
@@ -313,7 +318,7 @@ export function CalendarDashboard() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `telugu-kaalamaanam-${viewYear}.html`;
+      a.download = `telugu-kaalamaanam-${bundle.year}.html`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -379,8 +384,8 @@ export function CalendarDashboard() {
 
   return (
     <div className="space-y-4">
-      {/* Telugu Year Banner */}
-      <section className="cosmic-hero p-5 md:p-6">
+      {/* Telugu Year Banner (hidden during print so calendar pages start cleanly without cutting) */}
+      <section className="no-print cosmic-hero p-5 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1
@@ -413,36 +418,64 @@ export function CalendarDashboard() {
             >
               🖨 {tr("ఈ నెల ప్రింట్", "Print Month")}
             </button>
-            <button
-              type="button"
-              onClick={handlePrintWholeYear}
-              disabled={printingYear}
-              className="cosmic-btn text-xs font-medium"
-              title={tr(
-                "12 నెలల పూర్తి క్యాలెండర్ + కుటుంబ జన్మదినాలు ప్రింట్ / PDF",
-                "Print all 12 months + saved birthdays & festivals at once"
-              )}
+            <div
+              className="flex flex-wrap items-center gap-1.5 rounded-lg px-2 py-1"
+              style={{
+                backgroundColor: "var(--bg-main)",
+                border: "1px solid var(--border)",
+              }}
             >
-              🖨{" "}
-              {printingYear
-                ? t.controls.loading
-                : tr(`మొత్తం ${viewYear} ప్రింట్`, `Print All (${viewYear})`)}
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadWholeCalendar}
-              disabled={downloadingYear}
-              className="cosmic-btn text-xs font-medium"
-              title={tr(
-                "12 నెలల పూర్తి క్యాలెండర్ + కుటుంబ జన్మదినాలు డౌన్‌లోడ్",
-                "Download Full-Year Printable Calendar (with saved birthdays & photos)"
-              )}
-            >
-              ⬇{" "}
-              {downloadingYear
-                ? t.controls.loading
-                : tr(`పూర్తి ${viewYear} డౌన్‌లోడ్`, `Download ${viewYear}`)}
-            </button>
+              <label
+                htmlFor="export-year-input"
+                className="text-xs font-medium"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {tr("సంవత్సరం:", "Year:")}
+              </label>
+              <input
+                id="export-year-input"
+                type="number"
+                aria-label={tr("ప్రింట్ / డౌన్‌లోడ్ సంవత్సరం", "Print or download year")}
+                min={1850}
+                max={2150}
+                value={exportYear}
+                onChange={(e) => setExportYear(Number(e.target.value))}
+                className="cosmic-input w-20 py-1 text-xs"
+                style={{ minHeight: "36px" }}
+              />
+              <button
+                type="button"
+                onClick={handlePrintWholeYear}
+                disabled={printingYear || exportYear < 1850 || exportYear > 2150}
+                className="cosmic-btn text-xs font-medium"
+                style={{ minHeight: "36px", padding: "6px 10px" }}
+                title={tr(
+                  "ఎంచుకున్న సంవత్సరం మొత్తం 12 నెలలు + కుటుంబ జన్మదినాలు ప్రింట్ / PDF",
+                  "Print all 12 months + saved birthdays & festivals for this year"
+                )}
+              >
+                🖨{" "}
+                {printingYear
+                  ? t.controls.loading
+                  : tr(`ప్రింట్ (${exportYear})`, `Print (${exportYear})`)}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadWholeCalendar}
+                disabled={downloadingYear || exportYear < 1850 || exportYear > 2150}
+                className="cosmic-btn text-xs font-medium"
+                style={{ minHeight: "36px", padding: "6px 10px" }}
+                title={tr(
+                  "ఎంచుకున్న సంవత్సరం మొత్తం 12 నెలల క్యాలెండర్ + కుటుంబ జన్మదినాలు డౌన్‌లోడ్",
+                  "Download full 12-month calendar + saved birthdays & photos for this year"
+                )}
+              >
+                ⬇{" "}
+                {downloadingYear
+                  ? t.controls.loading
+                  : tr(`డౌన్‌లోడ్ (${exportYear})`, `Download (${exportYear})`)}
+              </button>
+            </div>
 
             <div
               className="flex rounded-lg p-1"
@@ -499,8 +532,14 @@ export function CalendarDashboard() {
         }`}
       >
         {/* Left/Main Calendar Column */}
-        <section className="cosmic-card p-4 md:p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <section className="print-avoid-break cosmic-card p-4 md:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="print-only text-xs font-semibold">
+              {yearBannerTitle} ·{" "}
+              {lang === "te" && location.city_te
+                ? location.city_te
+                : location.city}
+            </div>
             <div className="no-print flex items-center gap-2">
               <button
                 type="button"
@@ -641,7 +680,7 @@ export function CalendarDashboard() {
                           key={cell.gregorian_date}
                           type="button"
                           onClick={() => setSelectedDate(cell.gregorian_date)}
-                          className="flex min-h-[88px] flex-col justify-between gap-1 rounded-xl px-2 pt-2 pb-2.5 text-left transition-colors"
+                          className="print-month-cell flex min-h-[88px] flex-col justify-between gap-1 rounded-xl px-2 pt-2 pb-2.5 text-left transition-colors"
                           style={{
                             border:
                               selectedDate === cell.gregorian_date
@@ -1174,67 +1213,108 @@ export function CalendarDashboard() {
         </aside>
       </div>
 
-      {/* Print-all (12 months) container rendered when Print All is triggered */}
+      {/* Print-all (12 months) container rendered when Print Year is triggered */}
       {printScope === "year" && wholeYearBundle && (
-        <div className="print-only space-y-6">
-          {wholeYearBundle.familyEvents.length > 0 && (
-            <section className="print-avoid-break rounded-xl border border-slate-300 p-4">
-              <h2 className="m-0 mb-2 text-base font-bold">
+        <div className="print-only">
+          <section className="print-avoid-break print-page-break rounded-xl border border-slate-300 p-4">
+            <div className="mb-3 flex items-baseline justify-between border-b border-slate-300 pb-2">
+              <h1 className="m-0 text-xl font-bold">
+                ☾{" "}
                 {tr(
-                  `సేవ్ చేసిన కుటుంబ జన్మదినాలు & శుభదినాలు (${wholeYearBundle.year})`,
-                  `Saved Family Birthdays & Celebrations (${wholeYearBundle.year})`
+                  `తెలుగు కాలమానం ${wholeYearBundle.year} — సంపూర్ణ క్యాలెండర్`,
+                  `Telugu Kaalamaanam ${wholeYearBundle.year} — Full Year Calendar`
                 )}
-              </h2>
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                {wholeYearBundle.familyEvents.map((ev, i) => (
-                  <div
-                    key={`py-fam-${ev.member_id}-${i}`}
-                    className="flex items-center gap-2 rounded-lg border border-slate-200 p-2"
-                  >
-                    {ev.photo_data_url ? (
-                      <img
-                        src={ev.photo_data_url}
-                        alt={ev.member_name}
-                        className="h-7 w-7 shrink-0 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-400 text-xs font-bold">
-                        {ev.member_name.slice(0, 1).toUpperCase()}
-                      </span>
-                    )}
-                    <div>
-                      <div className="font-semibold">
-                        {lang === "te" ? ev.label_te : ev.label_en}
-                      </div>
-                      <div>{ev.gregorian_date}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+              </h1>
+              <span className="text-xs">
+                {lang === "te" && location.city_te
+                  ? location.city_te
+                  : location.city}{" "}
+                ({location.timezone})
+              </span>
+            </div>
 
-          {wholeYearBundle.months.map((m) => (
+            {wholeYearBundle.familyEvents.length > 0 && (
+              <div className="mb-4">
+                <h2 className="m-0 mb-2 text-sm font-bold">
+                  {tr(
+                    `సేవ్ చేసిన కుటుంబ జన్మదినాలు & శుభదినాలు (${wholeYearBundle.year})`,
+                    `Saved Family Birthdays & Celebrations (${wholeYearBundle.year})`
+                  )}
+                </h2>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  {wholeYearBundle.familyEvents.map((ev, i) => (
+                    <div
+                      key={`py-fam-${ev.member_id}-${i}`}
+                      className="flex items-center gap-2 rounded-lg border border-slate-200 p-2"
+                    >
+                      {ev.photo_data_url ? (
+                        <img
+                          src={ev.photo_data_url}
+                          alt={ev.member_name}
+                          className="h-7 w-7 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-400 text-xs font-bold">
+                          🎂
+                        </span>
+                      )}
+                      <div>
+                        <div className="font-semibold">
+                          {lang === "te" ? ev.label_te : ev.label_en}
+                        </div>
+                        <div>{ev.gregorian_date}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {wholeYearBundle.festivals.length > 0 && (
+              <div>
+                <h2 className="m-0 mb-2 text-sm font-bold">
+                  {tr(
+                    `పండుగలు & వ్రతాలు (${wholeYearBundle.year})`,
+                    `Festivals & Vrathams (${wholeYearBundle.year})`
+                  )}
+                </h2>
+                <div className="grid grid-cols-3 gap-x-4 gap-y-1 text-[11px]">
+                  {wholeYearBundle.festivals.map((f) => (
+                    <div key={`py-fest-${f.id}-${f.gregorian_date}`}>
+                      <strong>{f.gregorian_date}</strong> —{" "}
+                      {lang === "te" ? f.te : f.en}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {wholeYearBundle.months.map((m, mIdx) => (
             <section
               key={`py-month-${m.year}-${m.month}`}
-              className="print-page-break rounded-xl border border-slate-300 p-4"
+              className={`print-avoid-break rounded-xl border border-slate-300 p-3 ${
+                mIdx < wholeYearBundle.months.length - 1
+                  ? "print-page-break"
+                  : ""
+              }`}
             >
-              <div className="mb-2 flex items-baseline justify-between">
-                <h2 className="m-0 text-lg font-bold">
+              <div className="mb-1.5 flex items-baseline justify-between">
+                <h2 className="m-0 text-base font-bold">
                   {lang === "te"
                     ? `${m.month_name.te} ${m.year}`
                     : `${m.month_name.en} ${m.year}`}
                 </h2>
-                <span className="text-xs">
+                <span className="text-[11px]">
                   {lang === "te"
                     ? m.samvatsaram_summary.te
                     : m.samvatsaram_summary.en}{" "}
                   · {m.masam_summary}
                 </span>
               </div>
-              <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold">
+              <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold">
                 {t.calendar.weekdays.map((wd) => (
-                  <div key={wd} className="border-b border-slate-300 py-1">
+                  <div key={wd} className="border-b border-slate-300 py-0.5">
                     {wd}
                   </div>
                 ))}
@@ -1245,7 +1325,7 @@ export function CalendarDashboard() {
                     return (
                       <div
                         key={`py-blank-${m.month}-${cidx}`}
-                        className="min-h-[76px]"
+                        className="min-h-[68px]"
                       />
                     );
                   }
@@ -1255,10 +1335,10 @@ export function CalendarDashboard() {
                   return (
                     <div
                       key={`py-cell-${cell.gregorian_date}`}
-                      className="flex min-h-[76px] flex-col justify-between rounded-lg border border-slate-300 p-1.5"
+                      className="flex min-h-[68px] flex-col justify-between rounded-md border border-slate-300 p-1"
                     >
                       <div className="flex items-start justify-between">
-                        <span className="text-sm font-bold">{cell.day}</span>
+                        <span className="text-xs font-bold">{cell.day}</span>
                         <span className="text-[10px]">
                           {cell.lunar_phase_marker === "POURNAMI"
                             ? "🌕"
@@ -1271,7 +1351,7 @@ export function CalendarDashboard() {
                         {cell.festivals.map((f) => (
                           <div
                             key={f.id}
-                            className="text-[9.5px] font-semibold leading-tight"
+                            className="text-[9px] font-semibold leading-tight"
                           >
                             ✧ {lang === "te" ? f.te : f.en}
                           </div>
@@ -1279,7 +1359,7 @@ export function CalendarDashboard() {
                         {dayFam.map((fe, fidx) => (
                           <div
                             key={`${fe.member_id}-${fidx}`}
-                            className="flex items-center gap-1 rounded-full border border-amber-600 px-1 py-0.5 text-[9.5px] font-semibold"
+                            className="flex items-center gap-1 rounded-full border border-amber-600 px-1 py-0.5 text-[9px] font-semibold"
                           >
                             {fe.photo_data_url ? (
                               <img
@@ -1293,7 +1373,7 @@ export function CalendarDashboard() {
                             <span className="truncate">{fe.member_name}</span>
                           </div>
                         ))}
-                        <div className="text-[10px] leading-[1.45]">
+                        <div className="text-[9.5px] leading-[1.35]">
                           {cell.sunrise_tithi
                             ? lang === "te"
                               ? cell.sunrise_tithi.te

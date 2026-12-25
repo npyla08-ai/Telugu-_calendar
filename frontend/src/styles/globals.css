@@ -120,7 +120,7 @@ html[data-theme="light"] .cosmic-btn-primary {
 @media print {
   @page {
     size: landscape;
-    margin: 10mm;
+    margin: 7mm;
   }
 
   .no-print {
@@ -145,11 +145,16 @@ html[data-theme="light"] .cosmic-btn-primary {
     page-break-inside: avoid;
   }
 
+  .print-month-cell {
+    min-height: 76px !important;
+    padding: 4px 5px !important;
+  }
+
   html,
   body {
     background: #ffffff !important;
     color: #1a202c !important;
-    font-size: 12px;
+    font-size: 11px;
   }
 
   .cosmic-card,

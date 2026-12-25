@@ -98,7 +98,12 @@ export function buildWholeYearPrintableHtml(params: {
 
       return `<section class="month-page">
         <div class="month-head">
-          <h2>${escHtml(monthTitle)}</h2>
+          <div>
+            <h2>${escHtml(monthTitle)}</h2>
+            <span class="muted">${escHtml(location.city)} (${escHtml(
+        location.timezone
+      )})</span>
+          </div>
           <span>${escHtml(samvTitle)} · ${escHtml(m.masam_summary)}</span>
         </div>
         <div class="grid weekdays">${weekdays
@@ -182,58 +187,62 @@ export function buildWholeYearPrintableHtml(params: {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&display=swap" />
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 20px; font-family: "Noto Sans Telugu", "Inter", system-ui, sans-serif; color: #1a202c; background: #ffffff; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #806025; padding-bottom: 12px; margin-bottom: 20px; }
-    h1 { margin: 0; font-size: 24px; color: #806025; }
-    h2 { margin: 0 0 8px; font-size: 18px; color: #806025; }
-    .muted { color: #555; font-size: 12px; }
+    body { margin: 0; padding: 16px; font-family: "Noto Sans Telugu", "Inter", system-ui, sans-serif; color: #1a202c; background: #ffffff; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #806025; padding-bottom: 10px; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: 22px; color: #806025; }
+    h2 { margin: 0 0 4px; font-size: 17px; color: #806025; }
+    .muted { color: #555; font-size: 11px; }
     .print-btn { background: #806025; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-weight: 700; cursor: pointer; font-size: 14px; }
-    .month-page { page-break-after: always; margin-bottom: 28px; }
-    .month-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
-    .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-    .wd { text-align: center; font-weight: 700; font-size: 12px; padding: 4px 0; border-bottom: 1px solid #cbd5e1; }
-    .cell { min-height: 86px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px; display: flex; flex-direction: column; gap: 3px; }
+    .cover-page { break-after: page; page-break-after: always; }
+    .month-page { break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; margin-bottom: 24px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; }
+    .month-page:last-of-type { break-after: auto; page-break-after: auto; }
+    .month-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+    .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+    .wd { text-align: center; font-weight: 700; font-size: 11px; padding: 3px 0; border-bottom: 1px solid #cbd5e1; }
+    .cell { min-height: 74px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px; display: flex; flex-direction: column; gap: 2px; }
     .cell.blank { border: none; }
     .cell-top { display: flex; justify-content: space-between; align-items: center; }
-    .day-num { font-size: 15px; font-weight: 700; }
-    .tithi { font-size: 10.5px; color: #475569; line-height: 1.45; }
-    .fest-pill { font-size: 10px; color: #806025; font-weight: 600; line-height: 1.35; }
-    .fam-pill { display: flex; align-items: center; gap: 4px; background: #fef3c7; border: 1px solid #d97706; border-radius: 999px; padding: 1px 5px 1px 2px; font-size: 10px; font-weight: 600; color: #78350f; }
-    .avatar { width: 16px; height: 16px; border-radius: 999px; object-fit: cover; flex-shrink: 0; }
-    .avatar-fallback { width: 16px; height: 16px; border-radius: 999px; background: #806025; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; flex-shrink: 0; }
-    .summary-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 14px; margin-bottom: 18px; page-break-inside: avoid; }
-    .summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
-    .summary-item { display: flex; align-items: center; gap: 10px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; }
-    .summary-avatar { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; flex-shrink: 0; }
+    .day-num { font-size: 13px; font-weight: 700; }
+    .tithi { font-size: 10px; color: #475569; line-height: 1.4; }
+    .fest-pill { font-size: 9.5px; color: #806025; font-weight: 600; line-height: 1.3; }
+    .fam-pill { display: flex; align-items: center; gap: 3px; background: #fef3c7; border: 1px solid #d97706; border-radius: 999px; padding: 1px 4px 1px 2px; font-size: 9.5px; font-weight: 600; color: #78350f; }
+    .avatar { width: 15px; height: 15px; border-radius: 999px; object-fit: cover; flex-shrink: 0; }
+    .summary-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; margin-bottom: 14px; break-inside: avoid; page-break-inside: avoid; }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+    .summary-item { display: flex; align-items: center; gap: 8px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; }
+    .summary-avatar { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; flex-shrink: 0; }
     .summary-avatar.fallback { background: #806025; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
-    .fest-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; font-size: 12px; }
-    .fest-row { padding: 4px 0; border-bottom: 1px dashed #e2e8f0; }
+    .fest-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px; font-size: 11px; }
+    .fest-row { padding: 3px 0; border-bottom: 1px dashed #e2e8f0; }
     @media print {
-      @page { size: landscape; margin: 10mm; }
+      @page { size: landscape; margin: 7mm; }
       body { padding: 0; }
       .print-btn { display: none; }
+      .month-page { margin-bottom: 0; }
     }
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <div>
-      <h1>☾ ${escHtml(title)}</h1>
-      <p class="muted">${escHtml(location.city)} (${escHtml(
+  <div class="cover-page">
+    <div class="topbar">
+      <div>
+        <h1>☾ ${escHtml(title)}</h1>
+        <p class="muted">${escHtml(location.city)} (${escHtml(
     location.timezone
   )}) · ${
     lang === "te"
       ? "పండుగలు మరియు కుటుంబ జన్మదినాలతో కూడిన సంపూర్ణ క్యాలెండర్"
       : "Full Calendar with Saved Family Birthdays & Festivals"
   }</p>
+      </div>
+      <button class="print-btn" onclick="window.print()">🖨 ${
+        lang === "te" ? "ప్రింట్ / PDF సేవ్" : "Print / Save PDF"
+      }</button>
     </div>
-    <button class="print-btn" onclick="window.print()">🖨 ${
-      lang === "te" ? "ప్రింట్ / PDF సేవ్" : "Print / Save PDF"
-    }</button>
+    ${familySummaryHtml}
+    ${festivalsSummaryHtml}
   </div>
-  ${familySummaryHtml}
   ${monthsHtml}
-  ${festivalsSummaryHtml}
 </body>
 </html>`;
 }

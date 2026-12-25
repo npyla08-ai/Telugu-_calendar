@@ -4,7 +4,7 @@ All notable changes to **తెలుగు కాలమానం (Telugu Kaalam
 
 ## [1.1.0] - 2026-12-24
 ### Added
-- **Printable & Downloadable Calendar:** Added **Print Month**, **Print All (12 Months)** (`@media print` multi-page calendar skipping Live Lunar Clock, Daily Panchangam, and Teedi Marpidi), and **Download Whole-Year Calendar (`telugu-kaalamaanam-YYYY.html`)** including all 12 months, festivals, and saved family birthdays with photos.
+- **Printable & Downloadable Calendar (Any Specific Year + Clean Page Breaks):** Added a dedicated year selector (`1850–2150`) for **Print (`YYYY`)** and **Download (`YYYY`)** in `CalendarDashboard.tsx`, placed saved birthdays/festivals on a dedicated cover page (`cover-page` / `print-page-break`), and applied `print-avoid-break` + compact landscape cell sizing so each month prints on a single page without splitting across pages.
 - **Passwordless My Family (`నా కుటుంబం`):** Removed email/password gate from `/family`; uses an automatic browser profile key (`X-Family-Profile-Id`) so users can directly save family birthdays with photos in a multi-column table and see them immediately on the front Calendar and Festivals.
 - **Birthday & Photo Propagation:** Propagated saved family birthdays, anniversaries, and circular photos directly onto Gregorian & Telugu Calendar cells, Calendar Print/Download views, and the `/festivals` page (via `/api/v1/family/events?year=...` when authenticated).
 
