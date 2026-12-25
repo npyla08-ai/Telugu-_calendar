@@ -6,12 +6,20 @@ import datetime as dt
 import uuid
 from pathlib import Path
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, Text, create_engine, text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, Text, create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
 from app.core.config import settings
 
 Base = declarative_base()
+
+
+def _normalize_db_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+psycopg2://", 1)
+    if url.startswith("postgresql://") and "+psycopg2" not in url:
+        return url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    return url
 
 
 def _ensure_sqlite_dir(url: str) -> None:
@@ -20,9 +28,10 @@ def _ensure_sqlite_dir(url: str) -> None:
         db_path.parent.mkdir(parents=True, exist_ok=True)
 
 
-_ensure_sqlite_dir(settings.database_url)
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, connect_args=connect_args, future=True)
+_db_url = _normalize_db_url(settings.database_url)
+_ensure_sqlite_dir(_db_url)
+connect_args = {"check_same_thread": False} if _db_url.startswith("sqlite") else {}
+engine = create_engine(_db_url, connect_args=connect_args, pool_pre_ping=True, future=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 
 
@@ -65,14 +74,12 @@ class FamilyMemberModel(Base):
 
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
-    # Lightweight column migration for existing SQLite databases
-    with engine.begin() as conn:
-        if engine.dialect.name == "sqlite":
-            cols = {
-                row[1]
-                for row in conn.execute(text("PRAGMA table_info(family_members)")).fetchall()
-            }
-            if cols and "photo_data_url" not in cols:
+    # Lightweight column migration for existing SQLite or PostgreSQL databases
+    inspector = inspect(engine)
+    if "family_members" in inspector.get_table_names():
+        cols = {col["name"] for col in inspector.get_columns("family_members")}
+        if "photo_data_url" not in cols:
+            with engine.begin() as conn:
                 conn.execute(
                     text("ALTER TABLE family_members ADD COLUMN photo_data_url TEXT")
                 )

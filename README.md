@@ -122,7 +122,7 @@ FastAPI Backend (Python 3.13 / Uvicorn)
 ```bash
 cd backend
 python3 -m venv --system-site-packages .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -c "from skyfield.api import Loader; Loader('data/ephemeris')('de440s.bsp')"
 .venv/bin/python -m uvicorn app.main:app --reload --port 8000
 ```
@@ -147,6 +147,23 @@ cd frontend && npm run typecheck && npm test && npm run build
 
 ---
 
-## 7. Documentation Maintenance Log
+## 7. Production Deployment (Vercel + Render/Docker + PostgreSQL)
+
+1. **Deploy Backend + PostgreSQL (e.g. Render Blueprint via `render.yaml` or `backend/Dockerfile`):**
+   - Connect your GitHub repository to Render → **New Blueprint** (uses [`render.yaml`](render.yaml)) or deploy `backend/Dockerfile`.
+   - The build command automatically downloads `de440s.bsp` and provisions a managed PostgreSQL database (`DATABASE_URL`).
+   - Note the deployed backend URL (e.g., `https://telugu-kaalamaanam-api.onrender.com`).
+2. **Deploy Frontend on Vercel:**
+   - Import the GitHub repository in Vercel.
+   - Set **Root Directory** to `frontend`.
+   - Add Environment Variable: `NEXT_PUBLIC_API_BASE_URL=https://telugu-kaalamaanam-api.onrender.com/api/v1`.
+   - Deploy.
+3. **Connect CORS:**
+   - Set `CORS_ORIGINS=https://<your-vercel-domain>.vercel.app` (and optionally `CORS_ORIGIN_REGEX=https://.*\.vercel\.app`) on your backend service.
+
+---
+
+## 8. Documentation Maintenance Log
+- **2026-12-25 (`v1.1.1`):** Added Vercel + Render/Docker + PostgreSQL deployment readiness (`frontend/.eslintrc.json`, `backend/requirements-dev.txt`, `backend/Dockerfile`, `render.yaml`, PostgreSQL `DATABASE_URL` normalization, `CORS_ORIGIN_REGEX`).
 - **2026-12-24 (`v1.1.0`):** Added printable/downloadable calendar (skipping Live Lunar Clock, Panchangam, and Teedi Marpidi), family profile photos (`photo_data_url`), inline editing, and propagation of birthdays & photos onto Calendar and Festivals.
 - **2026-12-24 (`v1.0.0`):** Created initial living reference in `README.md` and `docs/ARCHITECTURE_REFERENCE.html` covering Phases 0–8, tech stack, database schema, architecture, routes, and control flow.

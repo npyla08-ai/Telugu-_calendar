@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: telugu-kaalamaanam-api
+    runtime: python
+    rootDir: backend
+    buildCommand: |
+      pip install -r requirements.txt &&
+      mkdir -p data/ephemeris &&
+      python -c "from skyfield.api import Loader; Loader('data/ephemeris')('de440s.bsp')"
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: DATABASE_URL
+        fromDatabase:
+          name: telugu-kaalamaanam-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://telugu-kaalamaanam.vercel.app
+      - key: CORS_ORIGIN_REGEX
+        value: https://.*\.vercel\.app
+
+databases:
+  - name: telugu-kaalamaanam-db
+    databaseName: telugu_kaalamaanam
+    user: telugu_kaalamaanam
+    plan: free

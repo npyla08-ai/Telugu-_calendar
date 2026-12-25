@@ -2,6 +2,10 @@
 
 All notable changes to **తెలుగు కాలమానం (Telugu Kaalamaanam)** will be documented in this file.
 
+## [1.1.1] - 2026-12-25
+### Added & Fixed
+- **Production Deployment Readiness:** Added `frontend/.eslintrc.json` (non-interactive ESLint), split test/AGPLv3 dev dependency `pyswisseph` into `backend/requirements-dev.txt`, added `psycopg2-binary` to `backend/requirements.txt`, added `backend/Dockerfile` and `render.yaml` (auto-downloading `de440s.bsp`), normalized `postgres://` / `postgresql://` URLs with dialect-agnostic column migration in `database.py`, and added `CORS_ORIGIN_REGEX` support for Vercel domains.
+
 ## [1.1.0] - 2026-12-24
 ### Added
 - **Printable & Downloadable Calendar (Any Specific Year + Clean Page Breaks + Passport Birthdays Last Page):** Added a dedicated year selector (`1850–2150`) for **Print (`YYYY`)** and **Download (`YYYY`)**, applied `print-avoid-break` + compact landscape cell sizing so each month prints on a single page without splitting across pages, and placed all saved family birthdays with passport-size (`84px × 108px`) photos on the **last page** exclusively for print/PDF/download (hidden in the live web app).
