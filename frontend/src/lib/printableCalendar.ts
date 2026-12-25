@@ -1,5 +1,6 @@
 import type {
   FamilyCalendarEvent,
+  FamilyMember,
   FestivalItem,
   GregorianCalendarResponse,
   Language,
@@ -18,20 +19,95 @@ function escHtml(s: string): string {
   );
 }
 
+export interface PrintableMemberCard {
+  member_id: string;
+  name: string;
+  relationship: string;
+  birth_date: string;
+  birth_city?: string | null;
+  photo_data_url?: string | null;
+  gregorian_birthday_in_year?: string;
+  telugu_birthday_in_year?: string;
+  telugu_info?: string;
+}
+
+export function mergeMembersWithEvents(
+  members: FamilyMember[],
+  events: FamilyCalendarEvent[],
+  lang: Language
+): PrintableMemberCard[] {
+  if (members.length === 0 && events.length > 0) {
+    // Fallback grouping when only events are provided
+    const byId = new Map<string, PrintableMemberCard>();
+    for (const ev of events) {
+      const existing = byId.get(ev.member_id) || {
+        member_id: ev.member_id,
+        name: ev.member_name,
+        relationship: ev.relationship,
+        birth_date: ev.gregorian_date,
+        photo_data_url: ev.photo_data_url,
+      };
+      if (ev.photo_data_url && !existing.photo_data_url) {
+        existing.photo_data_url = ev.photo_data_url;
+      }
+      if (ev.event_type === "GREGORIAN_BIRTHDAY") {
+        existing.gregorian_birthday_in_year = ev.gregorian_date;
+      } else if (ev.event_type === "TELUGU_BIRTHDAY") {
+        existing.telugu_birthday_in_year = ev.gregorian_date;
+        existing.telugu_info = lang === "te" ? ev.telugu_info_te : ev.telugu_info_en;
+      }
+      byId.set(ev.member_id, existing);
+    }
+    return Array.from(byId.values());
+  }
+
+  return members.map((m) => {
+    const mEvents = events.filter((e) => e.member_id === m.id);
+    const gregEv = mEvents.find((e) => e.event_type === "GREGORIAN_BIRTHDAY");
+    const telEv = mEvents.find((e) => e.event_type === "TELUGU_BIRTHDAY");
+    return {
+      member_id: m.id,
+      name: m.name,
+      relationship: m.relationship,
+      birth_date: m.birth_date,
+      birth_city: m.birth_city,
+      photo_data_url: m.photo_data_url,
+      gregorian_birthday_in_year: gregEv?.gregorian_date,
+      telugu_birthday_in_year: telEv?.gregorian_date,
+      telugu_info: telEv
+        ? lang === "te"
+          ? telEv.telugu_info_te
+          : telEv.telugu_info_en
+        : undefined,
+    };
+  });
+}
+
 /**
- * Generate a standalone printable HTML document for the full 12-month calendar,
- * including saved family birthdays (with photos) and festivals, while skipping
- * Live Lunar Clock, Daily Panchangam, and Teedi Marpidi.
+ * Generate a standalone printable HTML document for the full 12-month calendar:
+ * - Months January..December (1 month per landscape page)
+ * - Festivals list
+ * - Final Page: All saved birthdays with passport-size (35:45) portrait photos
+ * - Skips Live Lunar Clock, Daily Panchangam, and Teedi Marpidi.
  */
 export function buildWholeYearPrintableHtml(params: {
   year: number;
   months: GregorianCalendarResponse[];
   familyEvents: FamilyCalendarEvent[];
+  familyMembers?: FamilyMember[];
   festivals: FestivalItem[];
   location: LocationItem;
   lang: Language;
 }): string {
-  const { year, months, familyEvents, festivals, location, lang } = params;
+  const {
+    year,
+    months,
+    familyEvents,
+    familyMembers = [],
+    festivals,
+    location,
+    lang,
+  } = params;
   const weekdays =
     lang === "te"
       ? ["ఆది", "సోమ", "మంగళ", "బుధ", "గురు", "శుక్ర", "శని"]
@@ -47,7 +123,9 @@ export function buildWholeYearPrintableHtml(params: {
   const monthsHtml = months
     .map((m) => {
       const monthTitle =
-        lang === "te" ? `${m.month_name.te} ${m.year}` : `${m.month_name.en} ${m.year}`;
+        lang === "te"
+          ? `${m.month_name.te} ${m.year}`
+          : `${m.month_name.en} ${m.year}`;
       const samvTitle =
         lang === "te" ? m.samvatsaram_summary.te : m.samvatsaram_summary.en;
 
@@ -60,7 +138,9 @@ export function buildWholeYearPrintableHtml(params: {
           const fBadges = fEvents
             .map((fe) => {
               const avatar = fe.photo_data_url
-                ? `<img src="${fe.photo_data_url}" alt="${escHtml(fe.member_name)}" class="avatar" />`
+                ? `<img src="${fe.photo_data_url}" alt="${escHtml(
+                    fe.member_name
+                  )}" class="avatar" />`
                 : `<span>🎂</span>`;
               return `<div class="fam-pill">${avatar}<span>${escHtml(
                 fe.member_name
@@ -88,7 +168,11 @@ export function buildWholeYearPrintableHtml(params: {
               }</span>
             </div>
             <div class="tithi">${escHtml(
-              c.sunrise_tithi ? (lang === "te" ? c.sunrise_tithi.te : c.sunrise_tithi.en) : "—"
+              c.sunrise_tithi
+                ? lang === "te"
+                  ? c.sunrise_tithi.te
+                  : c.sunrise_tithi.en
+                : "—"
             )}</div>
             ${festBadges}
             ${fBadges}
@@ -114,44 +198,9 @@ export function buildWholeYearPrintableHtml(params: {
     })
     .join("");
 
-  const familySummaryHtml =
-    familyEvents.length > 0
-      ? `<section class="summary-card">
-          <h2>${
-            lang === "te"
-              ? `కుటుంబ జన్మదినాలు & శుభదినాలు (${year})`
-              : `Saved Family Birthdays & Celebrations (${year})`
-          }</h2>
-          <div class="summary-grid">
-            ${familyEvents
-              .map((ev) => {
-                const avatar = ev.photo_data_url
-                  ? `<img src="${ev.photo_data_url}" alt="${escHtml(
-                      ev.member_name
-                    )}" class="summary-avatar" />`
-                  : `<div class="summary-avatar fallback">${escHtml(
-                      ev.member_name.slice(0, 1).toUpperCase()
-                    )}</div>`;
-                return `<div class="summary-item">
-                  ${avatar}
-                  <div>
-                    <strong>${escHtml(
-                      lang === "te" ? ev.label_te : ev.label_en
-                    )}</strong>
-                    <div class="muted">${escHtml(ev.gregorian_date)} · ${escHtml(
-                  lang === "te" ? ev.telugu_info_te : ev.telugu_info_en
-                )}</div>
-                  </div>
-                </div>`;
-              })
-              .join("")}
-          </div>
-        </section>`
-      : "";
-
   const festivalsSummaryHtml =
     festivals.length > 0
-      ? `<section class="summary-card">
+      ? `<section class="summary-page">
           <h2>${
             lang === "te"
               ? `పండుగలు & వ్రతాలు (${year})`
@@ -174,6 +223,62 @@ export function buildWholeYearPrintableHtml(params: {
         </section>`
       : "";
 
+  const memberCards = mergeMembersWithEvents(familyMembers, familyEvents, lang);
+  const lastPageBirthdaysHtml =
+    memberCards.length > 0
+      ? `<section class="last-birthdays-page">
+          <h2>${
+            lang === "te"
+              ? `సేవ్ చేసిన కుటుంబ జన్మదినాలు (${year})`
+              : `Saved Family Birthdays (${year})`
+          }</h2>
+          <div class="passport-grid">
+            ${memberCards
+              .map((mc) => {
+                const photo = mc.photo_data_url
+                  ? `<img src="${mc.photo_data_url}" alt="${escHtml(
+                      mc.name
+                    )}" class="passport-photo" />`
+                  : `<div class="passport-photo passport-fallback">${escHtml(
+                      mc.name.slice(0, 1).toUpperCase()
+                    )}</div>`;
+                return `<div class="passport-card">
+                  ${photo}
+                  <div class="passport-meta">
+                    <div class="passport-name">${escHtml(mc.name)}</div>
+                    <div class="muted">${escHtml(mc.relationship)}${
+                  mc.birth_city ? ` · ${escHtml(mc.birth_city)}` : ""
+                }</div>
+                    <div><strong>${
+                      lang === "te" ? "జన్మ తేదీ:" : "Birth Date:"
+                    }</strong> ${escHtml(mc.birth_date)}</div>
+                    ${
+                      mc.gregorian_birthday_in_year
+                        ? `<div><strong>${year}:</strong> ${escHtml(
+                            mc.gregorian_birthday_in_year
+                          )}</div>`
+                        : ""
+                    }
+                    ${
+                      mc.telugu_birthday_in_year
+                        ? `<div><strong>${
+                            lang === "te" ? "తెలుగు జన్మదినం:" : "Telugu Birthday:"
+                          }</strong> ${escHtml(mc.telugu_birthday_in_year)}</div>`
+                        : ""
+                    }
+                    ${
+                      mc.telugu_info
+                        ? `<div class="muted">${escHtml(mc.telugu_info)}</div>`
+                        : ""
+                    }
+                  </div>
+                </div>`;
+              })
+              .join("")}
+          </div>
+        </section>`
+      : "";
+
   const title =
     lang === "te"
       ? `తెలుగు కాలమానం ${year} — ముద్రణ క్యాలెండర్`
@@ -190,12 +295,11 @@ export function buildWholeYearPrintableHtml(params: {
     body { margin: 0; padding: 16px; font-family: "Noto Sans Telugu", "Inter", system-ui, sans-serif; color: #1a202c; background: #ffffff; }
     .topbar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #806025; padding-bottom: 10px; margin-bottom: 14px; }
     h1 { margin: 0; font-size: 22px; color: #806025; }
-    h2 { margin: 0 0 4px; font-size: 17px; color: #806025; }
+    h2 { margin: 0 0 6px; font-size: 17px; color: #806025; }
     .muted { color: #555; font-size: 11px; }
     .print-btn { background: #806025; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-weight: 700; cursor: pointer; font-size: 14px; }
-    .cover-page { break-after: page; page-break-after: always; }
-    .month-page { break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; margin-bottom: 24px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; }
-    .month-page:last-of-type { break-after: auto; page-break-after: auto; }
+    .month-page, .summary-page { break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; margin-bottom: 24px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; }
+    .last-birthdays-page { break-inside: avoid; page-break-inside: avoid; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; }
     .month-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
     .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
     .wd { text-align: center; font-weight: 700; font-size: 11px; padding: 3px 0; border-bottom: 1px solid #cbd5e1; }
@@ -207,42 +311,41 @@ export function buildWholeYearPrintableHtml(params: {
     .fest-pill { font-size: 9.5px; color: #806025; font-weight: 600; line-height: 1.3; }
     .fam-pill { display: flex; align-items: center; gap: 3px; background: #fef3c7; border: 1px solid #d97706; border-radius: 999px; padding: 1px 4px 1px 2px; font-size: 9.5px; font-weight: 600; color: #78350f; }
     .avatar { width: 15px; height: 15px; border-radius: 999px; object-fit: cover; flex-shrink: 0; }
-    .summary-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; margin-bottom: 14px; break-inside: avoid; page-break-inside: avoid; }
-    .summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-    .summary-item { display: flex; align-items: center; gap: 8px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; }
-    .summary-avatar { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; flex-shrink: 0; }
-    .summary-avatar.fallback { background: #806025; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
     .fest-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px; font-size: 11px; }
     .fest-row { padding: 3px 0; border-bottom: 1px dashed #e2e8f0; }
+    .passport-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+    .passport-card { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; break-inside: avoid; page-break-inside: avoid; }
+    .passport-photo { width: 84px; height: 108px; border-radius: 6px; border: 1.5px solid #806025; object-fit: cover; flex-shrink: 0; }
+    .passport-fallback { background: #fef3c7; color: #806025; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; }
+    .passport-meta { font-size: 11.5px; line-height: 1.45; }
+    .passport-name { font-size: 14px; font-weight: 700; color: #806025; }
     @media print {
       @page { size: landscape; margin: 7mm; }
       body { padding: 0; }
-      .print-btn { display: none; }
-      .month-page { margin-bottom: 0; }
+      .topbar { display: none; }
+      .month-page, .summary-page { margin-bottom: 0; }
     }
   </style>
 </head>
 <body>
-  <div class="cover-page">
-    <div class="topbar">
-      <div>
-        <h1>☾ ${escHtml(title)}</h1>
-        <p class="muted">${escHtml(location.city)} (${escHtml(
+  <div class="topbar">
+    <div>
+      <h1>☾ ${escHtml(title)}</h1>
+      <p class="muted">${escHtml(location.city)} (${escHtml(
     location.timezone
   )}) · ${
     lang === "te"
       ? "పండుగలు మరియు కుటుంబ జన్మదినాలతో కూడిన సంపూర్ణ క్యాలెండర్"
       : "Full Calendar with Saved Family Birthdays & Festivals"
   }</p>
-      </div>
-      <button class="print-btn" onclick="window.print()">🖨 ${
-        lang === "te" ? "ప్రింట్ / PDF సేవ్" : "Print / Save PDF"
-      }</button>
     </div>
-    ${familySummaryHtml}
-    ${festivalsSummaryHtml}
+    <button class="print-btn" onclick="window.print()">🖨 ${
+      lang === "te" ? "ప్రింట్ / PDF సేవ్" : "Print / Save PDF"
+    }</button>
   </div>
   ${monthsHtml}
+  ${festivalsSummaryHtml}
+  ${lastPageBirthdaysHtml}
 </body>
 </html>`;
 }

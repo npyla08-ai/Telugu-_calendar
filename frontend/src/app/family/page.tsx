@@ -20,7 +20,7 @@ async function resizeImageToDataUrl(file: File): Promise<string> {
       i.onerror = () => reject(new Error("Unable to read image file."));
       i.src = objectUrl;
     });
-    const maxDim = 220;
+    const maxDim = 360;
     const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
     const width = Math.max(1, Math.round(img.width * scale));
     const height = Math.max(1, Math.round(img.height * scale));

@@ -4,7 +4,7 @@ All notable changes to **తెలుగు కాలమానం (Telugu Kaalam
 
 ## [1.1.0] - 2026-12-24
 ### Added
-- **Printable & Downloadable Calendar (Any Specific Year + Clean Page Breaks):** Added a dedicated year selector (`1850–2150`) for **Print (`YYYY`)** and **Download (`YYYY`)** in `CalendarDashboard.tsx`, placed saved birthdays/festivals on a dedicated cover page (`cover-page` / `print-page-break`), and applied `print-avoid-break` + compact landscape cell sizing so each month prints on a single page without splitting across pages.
+- **Printable & Downloadable Calendar (Any Specific Year + Clean Page Breaks + Passport Birthdays Last Page):** Added a dedicated year selector (`1850–2150`) for **Print (`YYYY`)** and **Download (`YYYY`)**, applied `print-avoid-break` + compact landscape cell sizing so each month prints on a single page without splitting across pages, and placed all saved family birthdays with passport-size (`84px × 108px`) photos on the **last page** exclusively for print/PDF/download (hidden in the live web app).
 - **Passwordless My Family (`నా కుటుంబం`):** Removed email/password gate from `/family`; uses an automatic browser profile key (`X-Family-Profile-Id`) so users can directly save family birthdays with photos in a multi-column table and see them immediately on the front Calendar and Festivals.
 - **Birthday & Photo Propagation:** Propagated saved family birthdays, anniversaries, and circular photos directly onto Gregorian & Telugu Calendar cells, Calendar Print/Download views, and the `/festivals` page (via `/api/v1/family/events?year=...` when authenticated).
 

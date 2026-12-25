@@ -150,6 +150,15 @@ html[data-theme="light"] .cosmic-btn-primary {
     padding: 4px 5px !important;
   }
 
+  .print-passport-photo {
+    width: 84px;
+    height: 108px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1.5px solid #806025;
+    flex-shrink: 0;
+  }
+
   html,
   body {
     background: #ffffff !important;
