@@ -23,6 +23,7 @@ def _to_out(m: FamilyMemberModel) -> FamilyMemberOut:
         birthday_observance_method=m.birthday_observance_method,
         anniversary_date=m.anniversary_date,
         reminders_enabled=m.reminders_enabled,
+        photo_data_url=m.photo_data_url,
     )
 
 
@@ -55,6 +56,7 @@ def create_family_member(
         birthday_observance_method=payload.birthday_observance_method,
         anniversary_date=payload.anniversary_date,
         reminders_enabled=payload.reminders_enabled,
+        photo_data_url=payload.photo_data_url,
     )
     db.add(row)
     db.commit()
@@ -94,6 +96,8 @@ def update_family_member(
         row.anniversary_date = payload.anniversary_date
     if payload.reminders_enabled is not None:
         row.reminders_enabled = payload.reminders_enabled
+    if "photo_data_url" in payload.model_fields_set:
+        row.photo_data_url = payload.photo_data_url
 
     row.updated_at = dt.datetime.now(dt.timezone.utc)
     db.commit()

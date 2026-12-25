@@ -6,7 +6,7 @@ import datetime as dt
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -61,4 +61,34 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",
         )
+    return user
+
+
+def get_family_owner(
+    request: Request,
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> UserModel:
+    """Resolve the active family profile owner without requiring email/password sign-in.
+
+    Uses Bearer JWT if provided; otherwise falls back to X-Family-Profile-Id header
+    or the default local household profile, auto-provisioning the local profile row.
+    """
+    if creds and creds.scheme.lower() == "bearer":
+        return get_current_user(creds, db)
+
+    raw_id = (request.headers.get("X-Family-Profile-Id") or "local-household").strip()
+    profile_id = "".join(c for c in raw_id if c.isalnum() or c in "-_")[:64] or "local-household"
+
+    user = db.query(UserModel).filter(UserModel.id == profile_id).first()
+    if not user:
+        user = UserModel(
+            id=profile_id,
+            email=f"{profile_id}@local.kaalamaanam",
+            password_hash="local-no-auth",
+            preferred_language="te",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
     return user

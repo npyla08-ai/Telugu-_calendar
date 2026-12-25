@@ -2,6 +2,7 @@ import type {
   BirthdayCalculationResponse,
   ConverterGregorianResponse,
   ConverterTeluguResponse,
+  FamilyCalendarEvent,
   FamilyMember,
   FestivalsResponse,
   GregorianCalendarResponse,
@@ -23,6 +24,23 @@ export class ApiError extends Error {
   }
 }
 
+function getFamilyProfileId(): string {
+  if (typeof window === "undefined") return "local-household";
+  try {
+    let pid = window.localStorage.getItem("tk_family_profile_id");
+    if (!pid) {
+      pid =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `fam-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem("tk_family_profile_id", pid);
+    }
+    return pid;
+  } catch {
+    return "local-household";
+  }
+}
+
 async function requestJson<T>(
   path: string,
   options: RequestInit = {},
@@ -30,6 +48,7 @@ async function requestJson<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
+    "X-Family-Profile-Id": getFamilyProfileId(),
     ...(options.headers as Record<string, string> | undefined),
   };
   if (token) {
@@ -176,48 +195,33 @@ export const api = {
       token
     ),
 
-  getFamily: (token: string) =>
-    requestJson<{ members: FamilyMember[] }>("/family", {}, token),
+  getFamily: () =>
+    requestJson<{ members: FamilyMember[] }>("/family"),
 
-  getFamilyEvents: (token: string, loc: LocationItem) =>
+  getFamilyEvents: (loc: LocationItem, year?: number) =>
     requestJson<{
-      events: {
-        member_id: string;
-        member_name: string;
-        relationship: string;
-        event_type: string;
-        gregorian_date: string;
-        days_remaining: number;
-        label_te: string;
-        label_en: string;
-      }[];
-    }>(`/family/events?${locParams(loc)}`, {}, token),
-
-  addFamilyMember: (
-    token: string,
-    payload: Omit<FamilyMember, "id">
-  ) =>
-    requestJson<FamilyMember>(
-      "/family",
-      { method: "POST", body: JSON.stringify(payload) },
-      token
+      events: FamilyCalendarEvent[];
+    }>(
+      `/family/events?${locParams(loc)}${year ? `&year=${year}` : ""}`
     ),
 
+  addFamilyMember: (payload: Omit<FamilyMember, "id">) =>
+    requestJson<FamilyMember>("/family", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   updateFamilyMember: (
-    token: string,
     id: string,
     payload: Partial<Omit<FamilyMember, "id">>
   ) =>
-    requestJson<FamilyMember>(
-      `/family/${encodeURIComponent(id)}`,
-      { method: "PATCH", body: JSON.stringify(payload) },
-      token
-    ),
+    requestJson<FamilyMember>(`/family/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
 
-  deleteFamilyMember: (token: string, id: string) =>
-    requestJson<{ deleted: boolean }>(
-      `/family/${encodeURIComponent(id)}`,
-      { method: "DELETE" },
-      token
-    ),
+  deleteFamilyMember: (id: string) =>
+    requestJson<{ deleted: boolean }>(`/family/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
 };

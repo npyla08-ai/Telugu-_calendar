@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "dev-secret-change-in-production-32-bytes-minimum"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 10080
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     ephemeris_dir: str = str(
         Path(__file__).resolve().parents[2] / "data" / "ephemeris"
     )

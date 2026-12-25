@@ -150,6 +150,8 @@ def calculate_upcoming_birthdays(
     observance_method: str,
     years_ahead: int,
     meta,
+    start_year_override: int | None = None,
+    include_past_in_year: bool = False,
 ) -> UpcomingBirthdayResponse:
     bdate = dt.date.fromisoformat(birth_date_str)
     tz = ZoneInfo(location.timezone)
@@ -175,10 +177,11 @@ def calculate_upcoming_birthdays(
     born_in_adhika = birth_linfo["is_adhika_masam"]
 
     today_local = dt.datetime.now(dt.timezone.utc).astimezone(tz).date()
-    start_year = today_local.year
+    start_year = start_year_override if start_year_override is not None else today_local.year
     upcoming: list[UpcomingBirthdayItem] = []
 
-    for yr in range(start_year, start_year + years_ahead + 1):
+    end_year = start_year if start_year_override is not None and include_past_in_year else start_year + years_ahead
+    for yr in range(start_year, end_year + 1):
         # Always observe in Nija Masam if born in Nija; if born in Adhika, check Adhika first then Nija
         lunations = []
         if born_in_adhika:
@@ -282,7 +285,9 @@ def calculate_upcoming_birthdays(
                         match_snap = snapshot_at(mid)
                         note = "Janma Nakshatra active during daytime (non-sunrise)"
 
-            if match_date and match_snap and match_date >= today_local:
+            if match_date and match_snap and (include_past_in_year or match_date >= today_local):
+                if start_year_override is not None and include_past_in_year and match_date.year != start_year_override:
+                    continue
                 if not any(u.gregorian_date == match_date.isoformat() for u in upcoming):
                     upcoming.append(
                         UpcomingBirthdayItem(

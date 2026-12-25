@@ -71,9 +71,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     lang === "te" && location.city_te ? location.city_te : location.city;
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="print-flow-block min-h-screen flex flex-col">
       <header
-        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-7 md:py-4"
+        className="no-print flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-7 md:py-4"
         style={{ borderBottom: "1px solid var(--border)" }}
       >
         <Link
@@ -194,10 +194,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col md:flex-row">
+      <div className="print-flow-block flex flex-1 flex-col md:flex-row">
         <nav
           aria-label="Primary navigation"
-          className="flex shrink-0 gap-1 overflow-x-auto px-3 py-2 md:w-[240px] md:flex-col md:overflow-visible md:p-4"
+          className="no-print flex shrink-0 gap-1 overflow-x-auto px-3 py-2 md:w-[240px] md:flex-col md:overflow-visible md:p-4"
           style={{
             borderBottom: "1px solid var(--border)",
             borderRight: "1px solid var(--border)",
@@ -234,7 +234,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <footer
-        className="px-4 py-5 text-center text-xs"
+        className="no-print px-4 py-5 text-center text-xs"
         style={{
           color: "var(--text-secondary)",
           borderTop: "1px solid var(--border)",

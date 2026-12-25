@@ -26,6 +26,7 @@ from app.core.database import UserModel, get_db
 from app.core.security import (
     create_access_token,
     get_current_user,
+    get_family_owner,
     hash_password,
     verify_password,
 )
@@ -327,7 +328,7 @@ def delete_account(
 
 @router.get("/family")
 def family_list(
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = Depends(get_family_owner),
     db: Session = Depends(get_db),
 ):
     return {"members": list_family_members(db, current_user.id)}
@@ -335,8 +336,9 @@ def family_list(
 
 @router.get("/family/events")
 def family_upcoming_events(
+    year: int | None = Query(None, ge=1850, le=2150),
     location: LocationInput = Depends(_loc_from_query),
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = Depends(get_family_owner),
     db: Session = Depends(get_db),
 ):
     members = list_family_members(db, current_user.id)
@@ -353,17 +355,21 @@ def family_upcoming_events(
                 m.birthday_observance_method,
                 1,
                 _build_meta(location),
+                start_year_override=year,
+                include_past_in_year=year is not None,
             )
-            if up.upcoming:
-                nxt = up.upcoming[0]
+            for nxt in up.upcoming if year is not None else up.upcoming[:1]:
                 events.append(
                     {
                         "member_id": m.id,
                         "member_name": m.name,
                         "relationship": m.relationship,
+                        "photo_data_url": m.photo_data_url,
                         "event_type": "TELUGU_BIRTHDAY",
                         "gregorian_date": nxt.gregorian_date,
                         "days_remaining": nxt.days_remaining,
+                        "telugu_info_te": f"{nxt.masam.te} · {nxt.tithi.te}",
+                        "telugu_info_en": f"{nxt.masam.en} · {nxt.tithi.en}",
                         "label_te": f"{m.name} తెలుగు జన్మదినం ({nxt.masam.te} {nxt.tithi.te})",
                         "label_en": f"{m.name} Telugu Birthday ({nxt.masam.en} {nxt.tithi.en})",
                     }
@@ -371,20 +377,59 @@ def family_upcoming_events(
         except ValueError:
             pass
 
+        # Gregorian Birthday for target year (or next occurrence)
+        try:
+            bdate = dt.date.fromisoformat(m.birth_date)
+            target_yr = year if year is not None else today_local.year
+            try:
+                g_bday = bdate.replace(year=target_yr)
+            except ValueError:
+                g_bday = dt.date(target_yr, 2, 28)
+            if year is None and g_bday < today_local:
+                nxt_yr = today_local.year + 1
+                try:
+                    g_bday = bdate.replace(year=nxt_yr)
+                except ValueError:
+                    g_bday = dt.date(nxt_yr, 2, 28)
+            events.append(
+                {
+                    "member_id": m.id,
+                    "member_name": m.name,
+                    "relationship": m.relationship,
+                    "photo_data_url": m.photo_data_url,
+                    "event_type": "GREGORIAN_BIRTHDAY",
+                    "gregorian_date": g_bday.isoformat(),
+                    "days_remaining": (g_bday - today_local).days,
+                    "telugu_info_te": f"జన్మ తేదీ {m.birth_date}",
+                    "telugu_info_en": f"Born {m.birth_date}",
+                    "label_te": f"{m.name} జన్మదినం (ఆంగ్ల తేదీ)",
+                    "label_en": f"{m.name} Birthday (Gregorian)",
+                }
+            )
+        except ValueError:
+            pass
+
         if m.anniversary_date:
             try:
                 anniv = dt.date.fromisoformat(m.anniversary_date)
-                next_anniv = anniv.replace(year=today_local.year)
-                if next_anniv < today_local:
+                target_yr = year if year is not None else today_local.year
+                try:
+                    next_anniv = anniv.replace(year=target_yr)
+                except ValueError:
+                    next_anniv = dt.date(target_yr, 2, 28)
+                if year is None and next_anniv < today_local:
                     next_anniv = anniv.replace(year=today_local.year + 1)
                 events.append(
                     {
                         "member_id": m.id,
                         "member_name": m.name,
                         "relationship": m.relationship,
+                        "photo_data_url": m.photo_data_url,
                         "event_type": "ANNIVERSARY",
                         "gregorian_date": next_anniv.isoformat(),
                         "days_remaining": (next_anniv - today_local).days,
+                        "telugu_info_te": f"వివాహ వార్షికోత్సవం ({m.anniversary_date})",
+                        "telugu_info_en": f"Anniversary ({m.anniversary_date})",
                         "label_te": f"{m.name} వార్షికోత్సవం",
                         "label_en": f"{m.name} Anniversary",
                     }
@@ -392,14 +437,14 @@ def family_upcoming_events(
             except ValueError:
                 pass
 
-    events.sort(key=lambda e: e["days_remaining"])
+    events.sort(key=lambda e: (e["gregorian_date"], e["event_type"]))
     return {"events": events}
 
 
 @router.post("/family", response_model=FamilyMemberOut, status_code=status.HTTP_201_CREATED)
 def family_create(
     payload: FamilyMemberCreate,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = Depends(get_family_owner),
     db: Session = Depends(get_db),
 ):
     try:
@@ -412,7 +457,7 @@ def family_create(
 def family_update(
     member_id: str,
     payload: FamilyMemberUpdate,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = Depends(get_family_owner),
     db: Session = Depends(get_db),
 ):
     try:
@@ -424,7 +469,7 @@ def family_update(
 @router.delete("/family/{member_id}")
 def family_delete(
     member_id: str,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: UserModel = Depends(get_family_owner),
     db: Session = Depends(get_db),
 ):
     delete_family_member(db, current_user.id, member_id)

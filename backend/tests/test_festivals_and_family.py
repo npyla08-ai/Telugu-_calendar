@@ -42,37 +42,42 @@ def test_all_19_initial_festivals_generated_for_2026():
     assert ug["gregorian_date"] == "2026-03-19"
 
 
-def test_family_auth_privacy_isolation_and_deletion():
-    # Unauthenticated access rejected
-    assert client.get("/api/v1/family").status_code == 401
-
-    # Register user A and user B
-    r_a = client.post(
-        "/api/v1/auth/register",
-        json={"email": "usera_test@example.com", "password": "Password123!", "preferred_language": "te"},
+def test_family_direct_access_photos_and_profile_isolation():
+    # CORS preflight with X-Family-Profile-Id must succeed for browser requests
+    preflight = client.options(
+        "/api/v1/family",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-family-profile-id",
+        },
     )
-    if r_a.status_code == 409:
-        r_a = client.post(
-            "/api/v1/auth/login",
-            json={"email": "usera_test@example.com", "password": "Password123!"},
-        )
-    tok_a = r_a.json()["access_token"]
+    assert preflight.status_code == 200
 
-    r_b = client.post(
-        "/api/v1/auth/register",
-        json={"email": "userb_test@example.com", "password": "Password123!", "preferred_language": "en"},
+    # Direct access works without email/password login
+    assert client.get("/api/v1/family").status_code == 200
+
+    hdr_a = {"X-Family-Profile-Id": "test-household-a"}
+    hdr_b = {"X-Family-Profile-Id": "test-household-b"}
+
+    # Invalid image format rejected
+    bad_img = client.post(
+        "/api/v1/family",
+        headers=hdr_a,
+        json={
+            "name": "BadImg",
+            "relationship": "Brother",
+            "birth_date": "1999-04-26",
+            "photo_data_url": "data:text/html;base64,PHNjcmlwdD4=",
+        },
     )
-    if r_b.status_code == 409:
-        r_b = client.post(
-            "/api/v1/auth/login",
-            json={"email": "userb_test@example.com", "password": "Password123!"},
-        )
-    tok_b = r_b.json()["access_token"]
+    assert bad_img.status_code == 422
 
-    # User A creates family member
+    # Profile A creates family member with photo
+    sample_photo = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP=="
     created = client.post(
         "/api/v1/family",
-        headers={"Authorization": f"Bearer {tok_a}"},
+        headers=hdr_a,
         json={
             "name": "Ravi",
             "relationship": "Brother",
@@ -81,23 +86,27 @@ def test_family_auth_privacy_isolation_and_deletion():
             "birth_city": "Hyderabad",
             "birthday_observance_method": "JANMA_TITHI",
             "reminders_enabled": True,
+            "photo_data_url": sample_photo,
         },
     )
     assert created.status_code == 201
     mid = created.json()["id"]
+    assert created.json()["photo_data_url"] == sample_photo
 
-    # User A upcoming family events
-    ev_res = client.get("/api/v1/family/events", headers={"Authorization": f"Bearer {tok_a}"})
+    # Profile A upcoming family events for 2026 include photo and both Telugu & Gregorian birthdays
+    ev_res = client.get("/api/v1/family/events?year=2026", headers=hdr_a)
     assert ev_res.status_code == 200
-    assert len(ev_res.json()["events"]) == 1
+    evs = ev_res.json()["events"]
+    assert any(e["event_type"] == "TELUGU_BIRTHDAY" and e["photo_data_url"] == sample_photo for e in evs)
+    assert any(e["event_type"] == "GREGORIAN_BIRTHDAY" and e["gregorian_date"] == "2026-04-26" for e in evs)
 
-    # User B cannot see, update, or delete User A's member
-    b_list = client.get("/api/v1/family", headers={"Authorization": f"Bearer {tok_b}"}).json()["members"]
+    # Profile B cannot see, update, or delete Profile A's member
+    b_list = client.get("/api/v1/family", headers=hdr_b).json()["members"]
     assert all(m["id"] != mid for m in b_list)
     assert (
         client.patch(
             f"/api/v1/family/{mid}",
-            headers={"Authorization": f"Bearer {tok_b}"},
+            headers=hdr_b,
             json={"name": "Hacked"},
         ).status_code
         == 404
@@ -105,26 +114,16 @@ def test_family_auth_privacy_isolation_and_deletion():
     assert (
         client.delete(
             f"/api/v1/family/{mid}",
-            headers={"Authorization": f"Bearer {tok_b}"},
+            headers=hdr_b,
         ).status_code
         == 404
     )
 
-    # User A deletes member & account
+    # Profile A deletes member
     assert (
         client.delete(
             f"/api/v1/family/{mid}",
-            headers={"Authorization": f"Bearer {tok_a}"},
+            headers=hdr_a,
         ).status_code
         == 200
     )
-    assert (
-        client.delete("/api/v1/auth/account", headers={"Authorization": f"Bearer {tok_a}"}).status_code
-        == 200
-    )
-    assert (
-        client.delete("/api/v1/auth/account", headers={"Authorization": f"Bearer {tok_b}"}).status_code
-        == 200
-    )
-    # Token A is now invalid because account was deleted
-    assert client.get("/api/v1/family", headers={"Authorization": f"Bearer {tok_a}"}).status_code == 401

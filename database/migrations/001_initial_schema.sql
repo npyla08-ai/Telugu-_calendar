@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS family_members (
     birthday_observance_method TEXT NOT NULL DEFAULT 'JANMA_TITHI',
     anniversary_date DATE NULL,
     reminders_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    photo_data_url TEXT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

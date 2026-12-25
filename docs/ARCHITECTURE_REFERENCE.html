@@ -135,7 +135,7 @@
         </thead>
         <tbody>
           <tr><td>1</td><td><code>users</code></td><td><span class="badge">Active ORM</span></td><td><code>id</code> (PK), <code>email</code> (unique), <code>password_hash</code>, <code>preferred_language</code>, <code>preferred_theme</code>, <code>preferred_location_id</code> (FK), <code>created_at</code>.</td></tr>
-          <tr><td>2</td><td><code>family_members</code></td><td><span class="badge">Active ORM</span></td><td><code>id</code> (PK), <code>user_id</code> (FK → users CASCADE), <code>name</code>, <code>relationship</code>, <code>birth_date</code>, <code>birth_time</code>, <code>birth_location_id</code>, <code>birth_city</code>, <code>birthday_observance_method</code>, <code>anniversary_date</code>, <code>reminders_enabled</code>, <code>created_at</code>, <code>updated_at</code>.</td></tr>
+          <tr><td>2</td><td><code>family_members</code></td><td><span class="badge">Active ORM</span></td><td><code>id</code> (PK), <code>user_id</code> (FK → users CASCADE), <code>name</code>, <code>relationship</code>, <code>birth_date</code>, <code>birth_time</code>, <code>birth_location_id</code>, <code>birth_city</code>, <code>birthday_observance_method</code>, <code>anniversary_date</code>, <code>reminders_enabled</code>, <code>photo_data_url</code>, <code>created_at</code>, <code>updated_at</code>.</td></tr>
           <tr><td>3</td><td><code>locations</code></td><td><span class="badge badge-warn">SQL Migration</span></td><td><code>id</code> (PK), <code>city</code>, <code>city_te</code>, <code>country</code>, <code>country_te</code>, <code>latitude</code>, <code>longitude</code>, <code>timezone</code>.</td></tr>
           <tr><td>4</td><td><code>personal_events</code></td><td><span class="badge badge-warn">SQL Migration</span></td><td><code>id</code> (PK), <code>user_id</code> (FK), <code>family_member_id</code> (FK), <code>event_type</code>, <code>event_name</code>, <code>recurrence_rule</code>, <code>observance_convention</code>, <code>created_at</code>.</td></tr>
           <tr><td>5</td><td><code>reminders</code></td><td><span class="badge badge-warn">SQL Migration</span></td><td><code>id</code> (PK), <code>user_id</code> (FK), <code>event_id</code> (FK), <code>scheduled_at</code>, <code>delivery_method</code>, <code>enabled</code>, <code>delivery_status</code>, unique deduplication index.</td></tr>
@@ -191,16 +191,17 @@
       <ul>
         <li><strong>Location Selector:</strong> Calls <code>GET /locations/search</code> → updates <code>AppProvider.location</code> + <code>localStorage</code> → triggers Calendar, Panchangam, Festivals, and Live Lunar Clock re-fetches.</li>
         <li><strong>Language / Theme Buttons:</strong> Updates <code>AppProvider</code> + <code>localStorage</code> and <code>html[lang]</code> / <code>html[data-theme]</code> purely client-side.</li>
-        <li><strong>Gregorian / Telugu Switch, ‹ / ›, Today, Date Cell:</strong> Switches between <code>GET /calendar/gregorian</code> and <code>GET /calendar/telugu</code>; selecting a day fetches <code>GET /panchangam</code> without disturbing the Live Lunar Clock.</li>
+        <li><strong>Gregorian / Telugu Switch, ‹ / ›, Today, Date Cell, Print &amp; Download:</strong> Switches between <code>GET /calendar/gregorian</code> and <code>GET /calendar/telugu</code>; propagates saved family birthdays &amp; photos via <code>GET /family/events?year=YYYY</code>. <strong>Print Month</strong>, <strong>Print All (YYYY)</strong> (all 12 months at once), and <strong>Download Year Calendar</strong> export the calendar + saved birthdays + festivals while skipping Live Lunar Clock, Panchangam, and Teedi Marpidi.</li>
         <li><strong>Live Lunar Clock:</strong> Fetches <code>GET /lunar-clock</code> on mount, location change, tab <code>visibilitychange</code>, and when <code>tithi_end_utc</code> passes; runs a 1s local countdown using <code>server_time_utc - Date.now()</code>.</li>
         <li><strong>Birthday / Converter Submit:</strong> Dispatches <code>POST /birthday/calculate</code> + <code>POST /birthday/upcoming</code> or <code>POST /convert/*</code> to compute astronomical results via Skyfield + Brent root-finding.</li>
-        <li><strong>My Family Auth &amp; CRUD:</strong> Stores JWT in <code>sessionStorage</code>; sends Bearer token to <code>/family*</code> endpoints where <code>get_current_user()</code> enforces strict <code>user_id</code> isolation.</li>
+        <li><strong>My Family Photos, Table &amp; Direct Access:</strong> Opens directly without an email/password prompt via an automatic browser profile key (<code>X-Family-Profile-Id</code>); resizes uploaded photos in canvas to JPEG <code>photo_data_url</code>; displays saved birthdays in columns and propagates photos onto matching Calendar dates and Festivals.</li>
       </ul>
     </section>
 
     <section class="card">
       <h2>6. Living Document Update Log</h2>
       <ul>
+        <li><strong>2026-12-24 (v1.1.0):</strong> Added printable/downloadable calendar (skipping Live Lunar Clock, Panchangam, and Teedi Marpidi), family profile photos (<code>photo_data_url</code>), inline member editing, and propagation of birthdays &amp; photos to Calendar and Festivals.</li>
         <li><strong>2026-12-24 (v1.0.0):</strong> Created initial architecture, schema, routes, and control-flow reference. Update this file alongside <code>README.md</code> and <code>CHANGELOG.md</code> whenever changes are made.</li>
       </ul>
     </section>

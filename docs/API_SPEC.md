@@ -28,8 +28,8 @@ Every astronomical/calendar response includes standardized metadata:
 | POST | `/api/v1/auth/register` | Create user account | Public |
 | POST | `/api/v1/auth/login` | Authenticate user (JWT) | Public |
 | DELETE | `/api/v1/auth/account` | Delete user account & all personal data | Protected |
-| GET | `/api/v1/family` | List authenticated user's family members | Protected |
-| POST | `/api/v1/family` | Create family member | Protected |
-| PATCH | `/api/v1/family/{id}` | Update family member | Protected |
-| DELETE | `/api/v1/family/{id}` | Delete family member | Protected |
-| GET | `/api/v1/family/events` | Upcoming family birthdays & anniversaries | Protected |
+| GET | `/api/v1/family` | List family members for household profile (`X-Family-Profile-Id` or Bearer JWT) | Household / JWT |
+| POST | `/api/v1/family` | Create family member (supports validated `photo_data_url`) | Household / JWT |
+| PATCH | `/api/v1/family/{id}` | Update family member | Household / JWT |
+| DELETE | `/api/v1/family/{id}` | Delete family member | Household / JWT |
+| GET | `/api/v1/family/events` | Family Telugu/Gregorian birthdays & anniversaries (`?year=YYYY` optional, includes `photo_data_url`) | Household / JWT |

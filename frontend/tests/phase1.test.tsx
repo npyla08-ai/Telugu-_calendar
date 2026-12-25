@@ -4,6 +4,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { AppProvider } from "@/hooks/useAppContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { LiveLunarClock } from "@/components/lunar-clock/LiveLunarClock";
+import { buildWholeYearPrintableHtml } from "@/lib/printableCalendar";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -125,5 +126,82 @@ describe("Phase 1 Frontend Foundation", () => {
       expect(screen.getByText("శుక్ల పంచమి")).toBeInTheDocument();
       expect(screen.getByText("25.0%")).toBeInTheDocument();
     });
+  });
+
+  it("buildWholeYearPrintableHtml includes saved birthdays & photos and skips Live Clock, Panchangam, and Teedi Marpidi", () => {
+    const html = buildWholeYearPrintableHtml({
+      year: 2026,
+      months: [
+        {
+          meta: {
+            engine_version: "0.2.0",
+            convention: "DRIK_GANITHA_AMANTA_LAHIRI",
+            location: {
+              id: "hyderabad-in",
+              city: "Hyderabad",
+              country: "India",
+              latitude: 17.385,
+              longitude: 78.4867,
+              timezone: "Asia/Kolkata",
+            },
+            generated_at_utc: "2026-12-24T00:00:00Z",
+            data_status: "VERIFIED",
+            warnings: [],
+            supported_date_range: { min_year: 1850, max_year: 2150 },
+          },
+          year: 2026,
+          month: 4,
+          month_name: { id: "MONTH_4", te: "ఏప్రిల్", en: "April" },
+          samvatsaram_summary: { id: "PARABHAVA", te: "పరాభవ", en: "Parabhava" },
+          masam_summary: "చైత్రం / వైశాఖం",
+          cells: [
+            {
+              gregorian_date: "2026-04-26",
+              day: 26,
+              in_current_month: true,
+              sunrise_tithi: { id: "SHUKLA_DASHAMI", te: "శుక్ల దశమి", en: "Shukla Dashami" },
+              tithi_status: "REGULAR",
+              paksham: { id: "SHUKLA", te: "శుక్ల పక్షం", en: "Shukla Paksham" },
+              masam: { id: "VAISHAKHAM", te: "వైశాఖం", en: "Vaishakham" },
+              is_adhika_masam: false,
+              festivals: [],
+              has_vratham: false,
+            },
+          ],
+        },
+      ],
+      familyEvents: [
+        {
+          member_id: "m1",
+          member_name: "Ravi",
+          relationship: "Brother",
+          photo_data_url: "data:image/jpeg;base64,AAAA",
+          event_type: "GREGORIAN_BIRTHDAY",
+          gregorian_date: "2026-04-26",
+          days_remaining: 0,
+          telugu_info_te: "జన్మ తేదీ 1999-04-26",
+          telugu_info_en: "Born 1999-04-26",
+          label_te: "Ravi జన్మదినం",
+          label_en: "Ravi Birthday",
+        },
+      ],
+      festivals: [],
+      location: {
+        id: "hyderabad-in",
+        city: "Hyderabad",
+        country: "India",
+        latitude: 17.385,
+        longitude: 78.4867,
+        timezone: "Asia/Kolkata",
+      },
+      lang: "te",
+    });
+
+    expect(html).toContain("Ravi");
+    expect(html).toContain("data:image/jpeg;base64,AAAA");
+    expect(html).toContain("ఏప్రిల్ 2026");
+    expect(html).not.toContain("ప్రత్యక్ష తిథి చక్రం");
+    expect(html).not.toContain("దిన పంచాంగం");
+    expect(html).not.toContain("తేదీ మార్పిడి");
   });
 });

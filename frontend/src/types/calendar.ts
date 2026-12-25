@@ -282,4 +282,19 @@ export interface FamilyMember {
   birthday_observance_method: "JANMA_TITHI" | "JANMA_NAKSHATRA";
   anniversary_date: string | null;
   reminders_enabled: boolean;
+  photo_data_url?: string | null;
+}
+
+export interface FamilyCalendarEvent {
+  member_id: string;
+  member_name: string;
+  relationship: string;
+  photo_data_url?: string | null;
+  event_type: "TELUGU_BIRTHDAY" | "GREGORIAN_BIRTHDAY" | "ANNIVERSARY";
+  gregorian_date: string;
+  days_remaining: number;
+  telugu_info_te: string;
+  telugu_info_en: string;
+  label_te: string;
+  label_en: string;
 }

@@ -1,5 +1,5 @@
 from typing import Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class LocationInput(BaseModel):
@@ -317,6 +317,17 @@ class AuthLoginRequest(BaseModel):
     password: str
 
 
+def _validate_photo_data_url(v: Optional[str]) -> Optional[str]:
+    if v is None or v == "":
+        return None
+    if len(v) > 450_000:
+        raise ValueError("Image size too large (max ~320 KB encoded).")
+    allowed = ("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")
+    if not v.startswith(allowed):
+        raise ValueError("Invalid image format; expected JPEG, PNG, or WebP data URL.")
+    return v
+
+
 class FamilyMemberCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     relationship: str = Field(..., min_length=1, max_length=40)
@@ -327,6 +338,12 @@ class FamilyMemberCreate(BaseModel):
     birthday_observance_method: Literal["JANMA_TITHI", "JANMA_NAKSHATRA"] = "JANMA_TITHI"
     anniversary_date: Optional[str] = None
     reminders_enabled: bool = False
+    photo_data_url: Optional[str] = None
+
+    @field_validator("photo_data_url")
+    @classmethod
+    def check_photo(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_photo_data_url(v)
 
 
 class FamilyMemberUpdate(BaseModel):
@@ -339,6 +356,12 @@ class FamilyMemberUpdate(BaseModel):
     birthday_observance_method: Optional[Literal["JANMA_TITHI", "JANMA_NAKSHATRA"]] = None
     anniversary_date: Optional[str] = None
     reminders_enabled: Optional[bool] = None
+    photo_data_url: Optional[str] = None
+
+    @field_validator("photo_data_url")
+    @classmethod
+    def check_photo(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_photo_data_url(v)
 
 
 class FamilyMemberOut(BaseModel):
@@ -352,3 +375,4 @@ class FamilyMemberOut(BaseModel):
     birthday_observance_method: Literal["JANMA_TITHI", "JANMA_NAKSHATRA"]
     anniversary_date: Optional[str] = None
     reminders_enabled: bool
+    photo_data_url: Optional[str] = None

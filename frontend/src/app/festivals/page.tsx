@@ -4,13 +4,14 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
 import { StatusNotice } from "@/components/shared/StatusNotice";
-import type { FestivalsResponse } from "@/types/calendar";
+import type { FamilyCalendarEvent, FestivalsResponse } from "@/types/calendar";
 
 export default function FestivalsPage() {
   const { lang, location, t, tr } = useApp();
   const [year, setYear] = useState<number>(() => new Date().getFullYear());
   const [category, setCategory] = useState<string>("ALL");
   const [data, setData] = useState<FestivalsResponse | null>(null);
+  const [familyEvents, setFamilyEvents] = useState<FamilyCalendarEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,8 +19,12 @@ export default function FestivalsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getFestivals(year, location);
-      setData(res);
+      const [festRes, famRes] = await Promise.all([
+        api.getFestivals(year, location),
+        api.getFamilyEvents(location, year).catch(() => ({ events: [] as FamilyCalendarEvent[] })),
+      ]);
+      setData(festRes);
+      setFamilyEvents(famRes.events);
     } catch {
       setData(null);
       setError(t.status.backendUnavailable);
@@ -33,21 +38,33 @@ export default function FestivalsPage() {
   }, [load]);
 
   const categories = useMemo(() => {
-    if (!data?.festivals) return [];
     const seen = new Map<string, string>();
-    for (const f of data.festivals) {
-      if (!seen.has(f.category)) {
-        seen.set(f.category, lang === "te" ? f.category_te : f.category);
+    if (data?.festivals) {
+      for (const f of data.festivals) {
+        if (!seen.has(f.category)) {
+          seen.set(f.category, lang === "te" ? f.category_te : f.category);
+        }
       }
     }
+    if (familyEvents.length > 0) {
+      seen.set(
+        "FAMILY_EVENTS",
+        tr("కుటుంబ శుభదినాలు", "Family Celebrations")
+      );
+    }
     return Array.from(seen.entries());
-  }, [data, lang]);
+  }, [data, familyEvents.length, lang, tr]);
 
-  const filtered = useMemo(() => {
+  const filteredFestivals = useMemo(() => {
     if (!data?.festivals) return [];
+    if (category === "FAMILY_EVENTS") return [];
     if (category === "ALL") return data.festivals;
     return data.festivals.filter((f) => f.category === category);
   }, [data, category]);
+
+  const showFamily =
+    familyEvents.length > 0 &&
+    (category === "ALL" || category === "FAMILY_EVENTS");
 
   return (
     <div className="space-y-4">
@@ -130,9 +147,66 @@ export default function FestivalsPage() {
         />
       )}
 
-      {filtered.length > 0 && (
+      {showFamily && (
+        <section className="cosmic-card p-5">
+          <h2
+            className="mt-0 mb-3 text-lg font-bold"
+            style={{ color: "var(--accent-primary)" }}
+          >
+            {tr(
+              `కుటుంబ జన్మదినాలు & శుభదినాలు (${year})`,
+              `Saved Family Birthdays & Celebrations (${year})`
+            )}
+          </h2>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {familyEvents.map((ev, idx) => (
+              <article
+                key={`${ev.member_id}-${ev.event_type}-${ev.gregorian_date}-${idx}`}
+                className="flex items-center gap-3 rounded-xl p-3"
+                style={{
+                  border: "1px solid var(--border)",
+                  backgroundColor: "var(--bg-main)",
+                }}
+              >
+                {ev.photo_data_url ? (
+                  <img
+                    src={ev.photo_data_url}
+                    alt={ev.member_name}
+                    className="h-12 w-12 shrink-0 rounded-full object-cover"
+                    style={{ border: "1.5px solid var(--accent-primary)" }}
+                  />
+                ) : (
+                  <div
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-bold"
+                    style={{
+                      backgroundColor: "var(--accent-soft)",
+                      color: "var(--accent-primary)",
+                    }}
+                  >
+                    {ev.member_name.slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="font-semibold text-sm"
+                    style={{ color: "var(--accent-primary)" }}
+                  >
+                    {lang === "te" ? ev.label_te : ev.label_en}
+                  </div>
+                  <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                    {ev.gregorian_date} ·{" "}
+                    {lang === "te" ? ev.telugu_info_te : ev.telugu_info_en}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {filteredFestivals.length > 0 && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {filtered.map((f) => (
+          {filteredFestivals.map((f) => (
             <article
               key={`${f.id}-${f.gregorian_date}`}
               className="cosmic-card flex flex-col justify-between p-5"

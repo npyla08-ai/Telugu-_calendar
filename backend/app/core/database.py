@@ -6,7 +6,7 @@ import datetime as dt
 import uuid
 from pathlib import Path
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, create_engine
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, Text, create_engine, text
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
 from app.core.config import settings
@@ -56,6 +56,7 @@ class FamilyMemberModel(Base):
     birthday_observance_method = Column(String(24), nullable=False, default="JANMA_TITHI")
     anniversary_date = Column(String(10), nullable=True)
     reminders_enabled = Column(Boolean, nullable=False, default=False)
+    photo_data_url = Column(Text, nullable=True)
     created_at = Column(DateTime, nullable=False, default=lambda: dt.datetime.now(dt.timezone.utc))
     updated_at = Column(DateTime, nullable=False, default=lambda: dt.datetime.now(dt.timezone.utc))
 
@@ -64,6 +65,17 @@ class FamilyMemberModel(Base):
 
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
+    # Lightweight column migration for existing SQLite databases
+    with engine.begin() as conn:
+        if engine.dialect.name == "sqlite":
+            cols = {
+                row[1]
+                for row in conn.execute(text("PRAGMA table_info(family_members)")).fetchall()
+            }
+            if cols and "photo_data_url" not in cols:
+                conn.execute(
+                    text("ALTER TABLE family_members ADD COLUMN photo_data_url TEXT")
+                )
 
 
 def get_db():

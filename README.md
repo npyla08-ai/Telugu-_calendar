@@ -55,7 +55,7 @@
 | # | Table | Runtime Status | Columns & Purpose |
 |---|---|---|---|
 | 1 | `users` | Active (ORM + SQL) | `id` (PK), `email` (unique), `password_hash`, `preferred_language`, `preferred_theme`, `preferred_location_id` (FK → `locations.id`), `created_at`. |
-| 2 | `family_members` | Active (ORM + SQL) | `id` (PK), `user_id` (FK → `users.id` CASCADE), `name`, `relationship`, `birth_date`, `birth_time` (nullable), `birth_location_id`, `birth_city`, `birthday_observance_method`, `anniversary_date` (nullable), `reminders_enabled`, `created_at`, `updated_at`. |
+| 2 | `family_members` | Active (ORM + SQL) | `id` (PK), `user_id` (FK → `users.id` CASCADE), `name`, `relationship`, `birth_date`, `birth_time` (nullable), `birth_location_id`, `birth_city`, `birthday_observance_method`, `anniversary_date` (nullable), `reminders_enabled`, `photo_data_url` (nullable JPEG/PNG/WebP base64), `created_at`, `updated_at`. |
 | 3 | `locations` | SQL Migration | `id` (PK), `city`, `city_te`, `country`, `country_te`, `latitude`, `longitude`, `timezone`. |
 | 4 | `personal_events` | SQL Migration | `id` (PK), `user_id` (FK), `family_member_id` (FK), `event_type`, `event_name`, `recurrence_rule`, `observance_convention`, `created_at`. |
 | 5 | `reminders` | SQL Migration | `id` (PK), `user_id` (FK), `event_id` (FK), `scheduled_at`, `delivery_method`, `enabled`, `delivery_status`, `UNIQUE(event_id, scheduled_at, delivery_method)`. |
@@ -104,10 +104,10 @@ FastAPI Backend (Python 3.13 / Uvicorn)
 ### Control Flow on User Actions
 1. **Location Selector (`AppShell`):** Typing queries `GET /api/v1/locations/search`; selecting a city updates `location` in `AppProvider` + `localStorage`, triggering `LiveLunarClock`, Calendar, Panchangam, and Festivals to re-fetch for the new coordinates & IANA timezone.
 2. **Language / Theme Toggles (`AppShell`):** Updates `AppProvider` state + `localStorage` (`te`/`en` or `dark`/`light`) immediately without backend calls.
-3. **Calendar Mode / Month / Date Cell (`CalendarDashboard`):** Mode switch toggles `GET /calendar/gregorian` vs `GET /calendar/telugu`; clicking any day updates `selectedDate` and fetches `GET /panchangam?date=...` for the contextual panel (without affecting `LiveLunarClock`).
+3. **Calendar Mode / Month / Date Cell / Print & Download (`CalendarDashboard`):** Mode switch toggles `GET /calendar/gregorian` vs `GET /calendar/telugu`; clicking any day updates `selectedDate` and fetches `GET /panchangam?date=...` for the contextual panel (without affecting `LiveLunarClock`). When signed in, `GET /family/events?year=...` propagates saved birthdays, anniversaries, and circular photos onto calendar cells. **Print Month**, **Print All (YYYY)** (12-month multi-page print), and **Download YYYY** (`buildWholeYearPrintableHtml`) output the calendar + saved birthdays + festivals while skipping Live Lunar Clock, Daily Panchangam, and Teedi Marpidi.
 4. **Live Lunar Clock (`LiveLunarClock`):** Fetches `GET /lunar-clock` on mount, location change, tab `visibilitychange`, and interval expiration. Computes `clockOffsetMs = server_time_utc - Date.now()` and updates progress `%` and `HH:MM:SS` countdown every second locally.
 5. **Birthday / Converter Forms:** `POST /birthday/calculate` + `POST /birthday/upcoming` or `POST /convert/gregorian` / `POST /convert/telugu` validate inputs via Pydantic, compute astronomically via `engine.py`, and render bilingual results (or honest `PARTIAL` / `AMBIGUOUS` explanations).
-6. **My Family Forms:** Auth stores JWT in `sessionStorage`; CRUD requests send `Authorization: Bearer <token>`, verified by `get_current_user()` in `security.py` with strict `user_id` ownership checks.
+6. **My Family Forms (`family/page.tsx`):** Opens directly without email/password login using an automatic browser profile key (`X-Family-Profile-Id`), displays a multi-column saved birthdays table (Photo, Name & Relation, Birth Date, Next Telugu Birthday, Method, Actions), and propagates photos & birthdays immediately onto Calendar date cells and Festivals.
 
 ---
 
@@ -148,4 +148,5 @@ cd frontend && npm run typecheck && npm test && npm run build
 ---
 
 ## 7. Documentation Maintenance Log
+- **2026-12-24 (`v1.1.0`):** Added printable/downloadable calendar (skipping Live Lunar Clock, Panchangam, and Teedi Marpidi), family profile photos (`photo_data_url`), inline editing, and propagation of birthdays & photos onto Calendar and Festivals.
 - **2026-12-24 (`v1.0.0`):** Created initial living reference in `README.md` and `docs/ARCHITECTURE_REFERENCE.html` covering Phases 0–8, tech stack, database schema, architecture, routes, and control flow.

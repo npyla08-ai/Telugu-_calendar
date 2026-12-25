@@ -112,3 +112,58 @@ html[data-theme="light"] .cosmic-btn-primary {
     transition-duration: 0.01ms !important;
   }
 }
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-flow-block {
+    display: block !important;
+  }
+
+  .print-page-break {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #1a202c !important;
+    font-size: 12px;
+  }
+
+  .cosmic-card,
+  .cosmic-hero {
+    background: #ffffff !important;
+    color: #1a202c !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+}
