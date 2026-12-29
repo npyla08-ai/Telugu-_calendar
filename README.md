@@ -147,19 +147,17 @@ cd frontend && npm run typecheck && npm test && npm run build
 
 ---
 
-## 7. Production Deployment (Vercel + Render/Docker + PostgreSQL)
+## 7. Production Deployment (Render Full-Stack + Neon PostgreSQL)
 
-1. **Deploy Backend + PostgreSQL (e.g. Render Blueprint via `render.yaml` or `backend/Dockerfile`):**
-   - Connect your GitHub repository to Render → **New Blueprint** (uses [`render.yaml`](render.yaml)) or deploy `backend/Dockerfile`.
-   - The build command automatically downloads `de440s.bsp` and provisions a managed PostgreSQL database (`DATABASE_URL`).
-   - Note the deployed backend URL (e.g., `https://telugu-kaalamaanam-api.onrender.com`).
-2. **Deploy Frontend on Vercel:**
-   - Import the GitHub repository in Vercel.
-   - Set **Root Directory** to `frontend`.
-   - Add Environment Variable: `NEXT_PUBLIC_API_BASE_URL=https://telugu-kaalamaanam-api.onrender.com/api/v1`.
-   - Deploy.
-3. **Connect CORS:**
-   - Set `CORS_ORIGINS=https://<your-vercel-domain>.vercel.app` (and optionally `CORS_ORIGIN_REGEX=https://.*\.vercel\.app`) on your backend service.
+1. **Database (Free Forever — Neon PostgreSQL):**
+   - Create a free project at https://neon.tech and copy its `postgresql://...` connection string.
+2. **Backend Web Service (Render — Free Docker):**
+   - New → Web Service → `Root Directory: backend`, `Language: Docker`, `Free ($0/mo)`.
+   - Env vars: `APP_ENV=production`, `DATABASE_URL=<neon-url>`, `JWT_SECRET_KEY=<32+ chars>`, `CORS_ORIGIN_REGEX=https://.*\.onrender\.com`, `CORS_ORIGINS=https://<your-frontend>.onrender.com`.
+3. **Frontend Static Site (Render — Free, Never Sleeps):**
+   - New → Static Site → `Root Directory: frontend`, `Build Command: npm install && npm run build`, `Publish Directory: out`.
+   - Env var: `NEXT_PUBLIC_API_BASE_URL=https://<your-backend>.onrender.com/api/v1`.
+   - *(Alternatively, Vercel works identically with `Root Directory: frontend`.)*
 
 ---
 

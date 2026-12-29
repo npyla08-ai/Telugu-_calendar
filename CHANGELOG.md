@@ -4,6 +4,7 @@ All notable changes to **తెలుగు కాలమానం (Telugu Kaalam
 
 ## [1.1.1] - 2026-12-25
 ### Added & Fixed
+- **Render Static Site Export (`v1.1.2`):** Enabled `output: "export"`, `trailingSlash: true`, and `images: { unoptimized: true }` in `frontend/next.config.ts` so the frontend deploys as a zero-sleep Render Static Site (`out/`), and updated `render.yaml` CORS regex for `*.onrender.com`.
 - **Production Deployment Readiness:** Added `frontend/.eslintrc.json` (non-interactive ESLint), split test/AGPLv3 dev dependency `pyswisseph` into `backend/requirements-dev.txt`, added `psycopg2-binary` to `backend/requirements.txt`, added `backend/Dockerfile` and `render.yaml` (auto-downloading `de440s.bsp`), normalized `postgres://` / `postgresql://` URLs with dialect-agnostic column migration in `database.py`, and added `CORS_ORIGIN_REGEX` support for Vercel domains.
 
 ## [1.1.0] - 2026-12-24
