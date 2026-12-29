@@ -5,6 +5,8 @@ import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
 import { DEFAULT_LOCATIONS } from "@/lib/locations";
 import { StatusNotice } from "@/components/shared/StatusNotice";
+import { Time12HourInput } from "@/components/forms/Time12HourInput";
+import { formatTime12h } from "@/lib/timeFormat";
 import type {
   BirthdayCalculationResponse,
   LocationItem,
@@ -92,12 +94,10 @@ export default function BirthdayPage() {
               <label htmlFor="bd-time" className="mb-1.5 block text-sm font-medium">
                 {t.birthday.birthTime}
               </label>
-              <input
+              <Time12HourInput
                 id="bd-time"
-                type="time"
                 value={birthTime}
-                onChange={(e) => setBirthTime(e.target.value)}
-                className="cosmic-input"
+                onChange={setBirthTime}
               />
               <p className="mt-1 mb-0 text-xs" style={{ color: "var(--text-secondary)" }}>
                 {t.birthday.birthTimeHelp}
@@ -185,7 +185,7 @@ export default function BirthdayPage() {
                 <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
                   {birthResult.birth_date} ·{" "}
                   {birthResult.birth_time_known
-                    ? birthResult.birth_time
+                    ? formatTime12h(birthResult.birth_time)
                     : tr("సమయం ఇవ్వలేదు", "Time unknown")}
                 </span>
               </div>

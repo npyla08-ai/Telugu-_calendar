@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Literal, Optional
 from zoneinfo import ZoneInfo
 
+import numpy as np
 from skyfield import almanac
 from skyfield.api import Loader, Time, wgs84
 from skyfield.framelib import ecliptic_frame
@@ -207,6 +208,78 @@ def snapshot_at(dt_utc: dt.datetime) -> dict:
     }
 
 
+def _lahiri_ayanamsa_array(t_arr: Time) -> np.ndarray:
+    centuries = (t_arr.tt - 2451545.0) / 36525.0
+    mean_ayan = 23.857092333333333 + (
+        5029.0966 * centuries
+        + 1.11113 * centuries * centuries
+        - 0.000006 * centuries * centuries * centuries
+    ) / 3600.0
+    dpsi_rad, _ = iau2000b_radians(t_arr)
+    return mean_ayan + np.degrees(dpsi_rad)
+
+
+def snapshots_at_many(utc_list: list[dt.datetime]) -> list[dict]:
+    """Vectorized snapshot_at for a batch of UTC datetimes (e.g., an entire month or year)."""
+    if not utc_list:
+        return []
+    ts, _, earth, sun, moon = _load_skyfield()
+    norm_utcs = [_to_utc(d) for d in utc_list]
+    for d in norm_utcs:
+        ensure_supported_year(d.year)
+    t_arr = ts.from_datetimes(norm_utcs)
+    e_at = earth.at(t_arr)
+    _, slon, _ = e_at.observe(sun).apparent().frame_latlon(ecliptic_frame)
+    _, mlon, _ = e_at.observe(moon).apparent().frame_latlon(ecliptic_frame)
+    trop_suns = np.mod(slon.degrees, 360.0)
+    trop_moons = np.mod(mlon.degrees, 360.0)
+    ayans = _lahiri_ayanamsa_array(t_arr)
+
+    out: list[dict] = []
+    for i, d_utc in enumerate(norm_utcs):
+        trop_sun = float(trop_suns[i])
+        trop_moon = float(trop_moons[i])
+        ayan = float(ayans[i])
+        sid_sun = normalize_deg(trop_sun - ayan)
+        sid_moon = normalize_deg(trop_moon - ayan)
+        elong = normalize_deg(trop_moon - trop_sun)
+
+        tithi_idx = int(elong // 12.0) % 30 + 1
+        paksham = PAKSHAMS["SHUKLA"] if tithi_idx <= 15 else PAKSHAMS["KRISHNA"]
+        nak_idx_0 = int(sid_moon // NAKSHATRA_SPAN_DEG) % 27
+        pada = (int(sid_moon // PADA_SPAN_DEG) % 4) + 1
+        rashi_idx_0 = int(sid_moon // 30.0) % 12
+        sun_rashi_idx_0 = int(sid_sun // 30.0) % 12
+        yoga_idx_0 = int(normalize_deg(sid_sun + sid_moon) // NAKSHATRA_SPAN_DEG) % 27
+        half_tithi_idx = int(elong // 6.0) % 60
+        out.append(
+            {
+                "utc": d_utc,
+                "ayanamsa_deg": ayan,
+                "tropical_sun_deg": trop_sun,
+                "tropical_moon_deg": trop_moon,
+                "sidereal_sun_deg": sid_sun,
+                "sidereal_moon_deg": sid_moon,
+                "elongation_deg": elong,
+                "tithi_number": tithi_idx,
+                "tithi": TITHIS[tithi_idx - 1],
+                "paksham": paksham,
+                "nakshatra_number": nak_idx_0 + 1,
+                "nakshatra": NAKSHATRAS[nak_idx_0],
+                "nakshatra_pada": pada,
+                "rashi_number": rashi_idx_0 + 1,
+                "rashi": RASHIS[rashi_idx_0],
+                "sun_rashi_number": sun_rashi_idx_0 + 1,
+                "sun_rashi": RASHIS[sun_rashi_idx_0],
+                "yoga_number": yoga_idx_0 + 1,
+                "yoga": YOGAS[yoga_idx_0],
+                "half_tithi_index": half_tithi_idx,
+                "karana": karana_for_half_tithi(half_tithi_idx),
+            }
+        )
+    return out
+
+
 def _limb_angle_value(t: Time, kind: str) -> float:
     if kind == "tithi" or kind == "karana":
         return sun_moon_elongation_from_t(t)
@@ -234,6 +307,27 @@ def _limb_step_deg(kind: str) -> float:
     raise ValueError(f"Unsupported limb kind: {kind}")
 
 
+def _limb_angle_array(t_arr: Time, kind: str) -> np.ndarray:
+    _, _, earth, sun, moon = _load_skyfield()
+    e_at = earth.at(t_arr)
+    if kind in ("tithi", "karana"):
+        _, slon, _ = e_at.observe(sun).apparent().frame_latlon(ecliptic_frame)
+        _, mlon, _ = e_at.observe(moon).apparent().frame_latlon(ecliptic_frame)
+        return np.mod(mlon.degrees - slon.degrees, 360.0)
+    if kind == "solar_ingress":
+        _, slon, _ = e_at.observe(sun).apparent().frame_latlon(ecliptic_frame)
+        ayan = _lahiri_ayanamsa_array(t_arr)
+        return np.mod(slon.degrees - ayan, 360.0)
+    _, slon, _ = e_at.observe(sun).apparent().frame_latlon(ecliptic_frame)
+    _, mlon, _ = e_at.observe(moon).apparent().frame_latlon(ecliptic_frame)
+    ayan = _lahiri_ayanamsa_array(t_arr)
+    if kind == "nakshatra":
+        return np.mod(mlon.degrees - ayan, 360.0)
+    if kind == "yoga":
+        return np.mod((slon.degrees - ayan) + (mlon.degrees - ayan), 360.0)
+    raise ValueError(f"Unsupported limb kind: {kind}")
+
+
 def find_crossing_forward(
     start_utc: dt.datetime,
     target_deg: float,
@@ -251,21 +345,21 @@ def find_crossing_forward(
         t = ts.tt_jd(jd_tt)
         return signed_angle_diff(_limb_angle_value(t, kind), target_deg)
 
-    prev_jd = jd0
-    prev_val = eval_diff(prev_jd)
-    if abs(prev_val) < 1e-6:
-        return sf_time_to_utc(ts.tt_jd(prev_jd))
-
     n_steps = int(math.ceil(max_days / step_days))
-    for i in range(1, n_steps + 1):
-        curr_jd = jd0 + i * step_days
-        curr_val = eval_diff(curr_jd)
+    jds = jd0 + np.arange(0, n_steps + 1, dtype=np.float64) * step_days
+    angles = _limb_angle_array(ts.tt_jd(jds), kind)
+    diffs = ((angles - target_deg + 180.0) % 360.0) - 180.0
+
+    if abs(float(diffs[0])) < 1e-6:
+        return sf_time_to_utc(ts.tt_jd(float(jds[0])))
+
+    for i in range(1, len(jds)):
+        prev_val = float(diffs[i - 1])
+        curr_val = float(diffs[i])
         # Forward monotonic crossing: prev_val <= 0 < curr_val (not wraparound jump from +179 to -179)
         if prev_val <= 0.0 and curr_val >= 0.0 and (curr_val - prev_val) < 180.0:
-            root_jd = brent_root(eval_diff, prev_jd, curr_jd, tol=1e-7)
+            root_jd = brent_root(eval_diff, float(jds[i - 1]), float(jds[i]), tol=1e-7)
             return sf_time_to_utc(ts.tt_jd(root_jd))
-        prev_jd = curr_jd
-        prev_val = curr_val
 
     raise RuntimeError(f"No crossing found for {kind} -> {target_deg} within {max_days} days")
 
@@ -287,20 +381,20 @@ def find_crossing_backward(
         t = ts.tt_jd(jd_tt)
         return signed_angle_diff(_limb_angle_value(t, kind), target_deg)
 
-    curr_jd = jd0
-    curr_val = eval_diff(curr_jd)
-    if abs(curr_val) < 1e-6:
-        return sf_time_to_utc(ts.tt_jd(curr_jd))
-
     n_steps = int(math.ceil(max_days / step_days))
-    for i in range(1, n_steps + 1):
-        prev_jd = jd0 - i * step_days
-        prev_val = eval_diff(prev_jd)
+    jds = jd0 - np.arange(0, n_steps + 1, dtype=np.float64) * step_days
+    angles = _limb_angle_array(ts.tt_jd(jds), kind)
+    diffs = ((angles - target_deg + 180.0) % 360.0) - 180.0
+
+    if abs(float(diffs[0])) < 1e-6:
+        return sf_time_to_utc(ts.tt_jd(float(jds[0])))
+
+    for i in range(1, len(jds)):
+        curr_val = float(diffs[i - 1])
+        prev_val = float(diffs[i])
         if prev_val <= 0.0 and curr_val >= 0.0 and (curr_val - prev_val) < 180.0:
-            root_jd = brent_root(eval_diff, prev_jd, curr_jd, tol=1e-7)
+            root_jd = brent_root(eval_diff, float(jds[i]), float(jds[i - 1]), tol=1e-7)
             return sf_time_to_utc(ts.tt_jd(root_jd))
-        curr_jd = prev_jd
-        curr_val = prev_val
 
     raise RuntimeError(f"No backward crossing found for {kind} -> {target_deg} within {max_days} days")
 
@@ -415,10 +509,11 @@ def find_new_moons_between(start_utc: dt.datetime, end_utc: dt.datetime) -> list
     return res
 
 
-def sunrise_for_local_date(
-    local_date: dt.date, latitude: float, longitude: float, timezone_name: str
+@lru_cache(maxsize=4096)
+def _sunrise_cached(
+    date_iso: str, lat_r: float, lon_r: float, timezone_name: str
 ) -> tuple[Optional[dt.datetime], dt.datetime, dt.datetime]:
-    """Fast local sunrise lookup (avoids sunset/moonrise/moonset overhead for calendar grids)."""
+    local_date = dt.date.fromisoformat(date_iso)
     ensure_supported_year(local_date.year)
     tz = ZoneInfo(timezone_name)
     day_start_local = dt.datetime.combine(local_date, dt.time(0, 0, 0), tzinfo=tz)
@@ -429,16 +524,65 @@ def sunrise_for_local_date(
     t0 = to_sf_time(day_start_utc)
     t1 = to_sf_time(day_end_utc)
     _, _, earth, sun, _ = _load_skyfield()
-    observer = earth + wgs84.latlon(latitude, longitude)
+    observer = earth + wgs84.latlon(lat_r, lon_r)
     sr_t, sr_y = almanac.find_risings(observer, sun, t0, t1)
     sunrise_utc = next((sf_time_to_utc(t) for t, y in zip(sr_t, sr_y) if y), None)
     return sunrise_utc, day_start_utc, day_end_utc
 
 
-def sunrise_sunset_for_local_date(
+def sunrise_for_local_date(
     local_date: dt.date, latitude: float, longitude: float, timezone_name: str
+) -> tuple[Optional[dt.datetime], dt.datetime, dt.datetime]:
+    """Fast local sunrise lookup (avoids sunset/moonrise/moonset overhead for calendar grids)."""
+    return _sunrise_cached(
+        local_date.isoformat(), round(latitude, 4), round(longitude, 4), timezone_name
+    )
+
+
+def sunrises_for_date_range(
+    start_date: dt.date,
+    end_date: dt.date,
+    latitude: float,
+    longitude: float,
+    timezone_name: str,
+) -> dict[dt.date, tuple[Optional[dt.datetime], dt.datetime, dt.datetime]]:
+    """Batch local sunrise lookup over [start_date, end_date] in one vectorized almanac call."""
+    ensure_supported_year(start_date.year)
+    ensure_supported_year(end_date.year)
+    tz = ZoneInfo(timezone_name)
+    range_start_local = dt.datetime.combine(start_date, dt.time(0, 0, 0), tzinfo=tz)
+    range_end_local = dt.datetime.combine(end_date + dt.timedelta(days=1), dt.time(0, 0, 0), tzinfo=tz)
+
+    t0 = to_sf_time(range_start_local.astimezone(dt.timezone.utc))
+    t1 = to_sf_time(range_end_local.astimezone(dt.timezone.utc))
+    _, _, earth, sun, _ = _load_skyfield()
+    observer = earth + wgs84.latlon(round(latitude, 4), round(longitude, 4))
+    sr_t, sr_y = almanac.find_risings(observer, sun, t0, t1)
+
+    risings_by_date: dict[dt.date, dt.datetime] = {}
+    for t, y in zip(sr_t, sr_y):
+        if y:
+            sr_utc = sf_time_to_utc(t)
+            loc_d = sr_utc.astimezone(tz).date()
+            if loc_d not in risings_by_date:
+                risings_by_date[loc_d] = sr_utc
+
+    result: dict[dt.date, tuple[Optional[dt.datetime], dt.datetime, dt.datetime]] = {}
+    cur = start_date
+    while cur <= end_date:
+        ds_local = dt.datetime.combine(cur, dt.time(0, 0, 0), tzinfo=tz)
+        ds_utc = ds_local.astimezone(dt.timezone.utc)
+        de_utc = (ds_local + dt.timedelta(days=1)).astimezone(dt.timezone.utc)
+        result[cur] = (risings_by_date.get(cur), ds_utc, de_utc)
+        cur += dt.timedelta(days=1)
+    return result
+
+
+@lru_cache(maxsize=4096)
+def _sunrise_sunset_cached(
+    date_iso: str, lat_r: float, lon_r: float, timezone_name: str
 ) -> dict:
-    """Calculate local sunrise and sunset without moonrise/moonset."""
+    local_date = dt.date.fromisoformat(date_iso)
     ensure_supported_year(local_date.year)
     tz = ZoneInfo(timezone_name)
     day_start_local = dt.datetime.combine(local_date, dt.time(0, 0, 0), tzinfo=tz)
@@ -449,7 +593,7 @@ def sunrise_sunset_for_local_date(
     t0 = to_sf_time(day_start_utc)
     t1 = to_sf_time(day_end_utc)
     _, _, earth, sun, _ = _load_skyfield()
-    observer = earth + wgs84.latlon(latitude, longitude)
+    observer = earth + wgs84.latlon(lat_r, lon_r)
     sr_t, sr_y = almanac.find_risings(observer, sun, t0, t1)
     ss_t, ss_y = almanac.find_settings(observer, sun, t0, t1)
     sunrise_utc = next((sf_time_to_utc(t) for t, y in zip(sr_t, sr_y) if y), None)
@@ -462,10 +606,20 @@ def sunrise_sunset_for_local_date(
     }
 
 
-def sun_events_for_local_date(
+def sunrise_sunset_for_local_date(
     local_date: dt.date, latitude: float, longitude: float, timezone_name: str
 ) -> dict:
-    """Calculate local sunrise, sunset, moonrise, and moonset for local_date."""
+    """Calculate local sunrise and sunset without moonrise/moonset."""
+    return _sunrise_sunset_cached(
+        local_date.isoformat(), round(latitude, 4), round(longitude, 4), timezone_name
+    )
+
+
+@lru_cache(maxsize=2048)
+def _sun_events_cached(
+    date_iso: str, lat_r: float, lon_r: float, timezone_name: str
+) -> dict:
+    local_date = dt.date.fromisoformat(date_iso)
     ensure_supported_year(local_date.year)
     tz = ZoneInfo(timezone_name)
     day_start_local = dt.datetime.combine(local_date, dt.time(0, 0, 0), tzinfo=tz)
@@ -473,8 +627,8 @@ def sun_events_for_local_date(
 
     t0 = to_sf_time(day_start_local.astimezone(dt.timezone.utc))
     t1 = to_sf_time(day_end_local.astimezone(dt.timezone.utc))
-    _, eph, earth, sun, moon = _load_skyfield()
-    observer = earth + wgs84.latlon(latitude, longitude)
+    _, _, earth, sun, moon = _load_skyfield()
+    observer = earth + wgs84.latlon(lat_r, lon_r)
 
     sr_t, sr_y = almanac.find_risings(observer, sun, t0, t1)
     ss_t, ss_y = almanac.find_settings(observer, sun, t0, t1)
@@ -488,7 +642,6 @@ def sun_events_for_local_date(
 
     special_condition: Optional[str] = None
     if sunrise_utc is None or sunset_utc is None:
-        # Check solar altitude at local solar noon
         noon_utc = (day_start_local + dt.timedelta(hours=12)).astimezone(dt.timezone.utc)
         alt, _, _ = observer.at(to_sf_time(noon_utc)).observe(sun).apparent().altaz()
         if alt.degrees > 0:
@@ -505,3 +658,12 @@ def sun_events_for_local_date(
         "moonset_utc": moonset_utc,
         "special_sun_condition": special_condition,
     }
+
+
+def sun_events_for_local_date(
+    local_date: dt.date, latitude: float, longitude: float, timezone_name: str
+) -> dict:
+    """Calculate local sunrise, sunset, moonrise, and moonset for local_date."""
+    return _sun_events_cached(
+        local_date.isoformat(), round(latitude, 4), round(longitude, 4), timezone_name
+    )

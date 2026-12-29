@@ -6,6 +6,8 @@ import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
 import { DEFAULT_LOCATIONS } from "@/lib/locations";
 import { StatusNotice } from "@/components/shared/StatusNotice";
+import { Time12HourInput } from "@/components/forms/Time12HourInput";
+import { formatTime12h } from "@/lib/timeFormat";
 import type { FamilyCalendarEvent, FamilyMember } from "@/types/calendar";
 
 async function resizeImageToDataUrl(file: File): Promise<string> {
@@ -284,32 +286,29 @@ export default function FamilyPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="fm-dob" className="mb-1 block text-sm">
-                  {t.birthday.birthDate}
-                </label>
-                <input
-                  id="fm-dob"
-                  type="date"
-                  required
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="cosmic-input"
-                />
-              </div>
-              <div>
-                <label htmlFor="fm-time" className="mb-1 block text-sm">
-                  {t.birthday.birthTime}
-                </label>
-                <input
-                  id="fm-time"
-                  type="time"
-                  value={birthTime}
-                  onChange={(e) => setBirthTime(e.target.value)}
-                  className="cosmic-input"
-                />
-              </div>
+            <div>
+              <label htmlFor="fm-dob" className="mb-1 block text-sm">
+                {t.birthday.birthDate}
+              </label>
+              <input
+                id="fm-dob"
+                type="date"
+                required
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+                className="cosmic-input"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="fm-time" className="mb-1 block text-sm">
+                {t.birthday.birthTime}
+              </label>
+              <Time12HourInput
+                id="fm-time"
+                value={birthTime}
+                onChange={setBirthTime}
+              />
             </div>
 
             <div>
@@ -480,7 +479,7 @@ export default function FamilyPage() {
                               className="text-xs"
                               style={{ color: "var(--text-secondary)" }}
                             >
-                              {m.birth_time}
+                              {formatTime12h(m.birth_time)}
                             </div>
                           )}
                         </td>

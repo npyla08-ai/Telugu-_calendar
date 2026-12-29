@@ -14,6 +14,7 @@ from app.astronomy.engine import (
     sun_events_for_local_date,
 )
 from app.astronomy.telugu_calendar import ayanam_for_utc, lunar_month_for_utc
+from app.core.cache import cached_compute
 from app.core.knowledge_base import WEEKDAYS
 from app.schemas.models import (
     BilingualLabel,
@@ -224,10 +225,9 @@ def _format_transitions(
     return out
 
 
-@lru_cache(maxsize=512)
-def _cached_daily_panchangam(
+def _compute_daily_panchangam_raw(
     date_iso: str, lat_r: float, lon_r: float, timezone_name: str
-) -> PanchangamData:
+) -> dict:
     local_date = dt.date.fromisoformat(date_iso)
     tz = ZoneInfo(timezone_name)
     events = sun_events_for_local_date(local_date, lat_r, lon_r, timezone_name)
@@ -301,7 +301,19 @@ def _cached_daily_panchangam(
         yoga_transitions=_format_transitions(yoga_wins, tz, local_date),
         karana_transitions=_format_transitions(karana_wins, tz, local_date),
         timings=timings,
+    ).model_dump()
+
+
+@lru_cache(maxsize=512)
+def _cached_daily_panchangam(
+    date_iso: str, lat_r: float, lon_r: float, timezone_name: str
+) -> PanchangamData:
+    raw = cached_compute(
+        "panchangam_day",
+        (date_iso, lat_r, lon_r, timezone_name),
+        lambda: _compute_daily_panchangam_raw(date_iso, lat_r, lon_r, timezone_name),
     )
+    return PanchangamData(**raw)
 
 
 def get_daily_panchangam(

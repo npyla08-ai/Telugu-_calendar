@@ -2,22 +2,65 @@
 
 from __future__ import annotations
 
+import datetime as dt
+import os
+import threading
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes import router as v1_router
+from app.astronomy.engine import find_current_tithi_interval
+from app.calendar.service import build_gregorian_month, build_gregorian_year
 from app.core.config import settings
 from app.core.database import init_db
+from app.panchangam.service import get_daily_panchangam
+from app.schemas.models import LocationInput
+
+
+def _prewarm_defaults() -> None:
+    """Warm ephemeris and PostgreSQL calculation_cache non-blockingly on startup."""
+    try:
+        now_utc = dt.datetime.now(dt.timezone.utc)
+        find_current_tithi_interval(now_utc)
+        default_locs = [
+            LocationInput(
+                id="visakhapatnam-in",
+                city="Visakhapatnam",
+                country="India",
+                latitude=17.6868,
+                longitude=83.2185,
+                timezone="Asia/Kolkata",
+            ),
+            LocationInput(
+                id="hyderabad-in",
+                city="Hyderabad",
+                country="India",
+                latitude=17.3850,
+                longitude=78.4867,
+                timezone="Asia/Kolkata",
+            ),
+        ]
+        for loc in default_locs:
+            today_local = now_utc.astimezone(ZoneInfo(loc.timezone)).date()
+            build_gregorian_month(today_local.year, today_local.month, loc)
+            get_daily_panchangam(today_local, loc, include_current=False)
+            build_gregorian_year(today_local.year, loc)
+    except Exception:
+        # Prewarming must never crash the server
+        pass
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    if "PYTEST_CURRENT_TEST" not in os.environ:
+        threading.Thread(target=_prewarm_defaults, name="prewarm", daemon=True).start()
     yield
 
 

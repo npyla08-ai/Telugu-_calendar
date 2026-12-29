@@ -20,7 +20,11 @@ from app.birthdays.service import (
     convert_gregorian_to_telugu,
     convert_telugu_to_gregorian,
 )
-from app.calendar.service import build_gregorian_month, build_telugu_lunar_month
+from app.calendar.service import (
+    build_gregorian_month,
+    build_gregorian_year,
+    build_telugu_lunar_month,
+)
 from app.core.config import settings
 from app.core.database import UserModel, get_db
 from app.core.security import (
@@ -55,6 +59,7 @@ from app.schemas.models import (
     FamilyMemberUpdate,
     FestivalsResponse,
     GregorianCalendarResponse,
+    GregorianYearCalendarResponse,
     LocationInput,
     LunarClockResponse,
     MoonPhaseInfo,
@@ -131,12 +136,27 @@ def locations_search(q: str = Query("", max_length=100)):
     return {"locations": search_locations(q)}
 
 
+_tithi_interval_cache: dict | None = None
+
+
+def _get_active_tithi_and_lunation(now_utc: dt.datetime) -> tuple[dict, dict]:
+    global _tithi_interval_cache
+    cached = _tithi_interval_cache
+    if cached is not None:
+        interval = cached["interval"]
+        if interval["tithi_start_utc"] <= now_utc < interval["tithi_end_utc"]:
+            return interval, cached["linfo"]
+    interval = find_current_tithi_interval(now_utc)
+    linfo = lunar_month_for_utc(now_utc)
+    _tithi_interval_cache = {"interval": interval, "linfo": linfo}
+    return interval, linfo
+
+
 @router.get("/lunar-clock", response_model=LunarClockResponse)
 def lunar_clock(location: LocationInput = Depends(_loc_from_query)):
     now_utc = dt.datetime.now(dt.timezone.utc)
     tz = ZoneInfo(location.timezone)
-    interval = find_current_tithi_interval(now_utc)
-    linfo = lunar_month_for_utc(now_utc)
+    interval, linfo = _get_active_tithi_and_lunation(now_utc)
     phase = moon_illumination_and_phase(now_utc)
 
     now_local_date = now_utc.astimezone(tz).date()
@@ -197,6 +217,18 @@ def calendar_gregorian(
     ensure_supported_year(year)
     payload = build_gregorian_month(year, month, location)
     return GregorianCalendarResponse(meta=_build_meta(location), **payload)
+
+
+@router.get("/calendar/gregorian-year", response_model=GregorianYearCalendarResponse)
+def calendar_gregorian_year(
+    year: int = Query(..., ge=1850, le=2150),
+    location: LocationInput = Depends(_loc_from_query),
+):
+    ensure_supported_year(year)
+    meta = _build_meta(location)
+    months_raw = build_gregorian_year(year, location)
+    months = [GregorianCalendarResponse(meta=meta, **m) for m in months_raw]
+    return GregorianYearCalendarResponse(meta=meta, year=year, months=months)
 
 
 @router.get("/calendar/telugu", response_model=TeluguCalendarResponse)

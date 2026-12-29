@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
 import { StatusNotice } from "@/components/shared/StatusNotice";
+import { Time12HourInput } from "@/components/forms/Time12HourInput";
+import { formatTime12h } from "@/lib/timeFormat";
 import type {
   ConverterGregorianResponse,
   ConverterTeluguResponse,
@@ -128,12 +130,10 @@ export default function ConverterPage() {
                   <label htmlFor="conv-gtime" className="mb-1.5 block text-sm font-medium">
                     {t.converter.timeOptional}
                   </label>
-                  <input
+                  <Time12HourInput
                     id="conv-gtime"
-                    type="time"
                     value={gTime}
-                    onChange={(e) => setGTime(e.target.value)}
-                    className="cosmic-input"
+                    onChange={setGTime}
                   />
                 </div>
               </>
@@ -242,7 +242,7 @@ export default function ConverterPage() {
                 className="m-0 text-lg font-bold"
                 style={{ color: "var(--accent-primary)" }}
               >
-                {g2tRes.gregorian_date} · {g2tRes.time_used}
+                {g2tRes.gregorian_date} · {formatTime12h(g2tRes.time_used)}
               </h2>
               <div className="grid grid-cols-2 gap-2.5">
                 {[

@@ -6,6 +6,7 @@ import type {
   FamilyMember,
   FestivalsResponse,
   GregorianCalendarResponse,
+  GregorianYearCalendarResponse,
   LocationItem,
   LunarClockResponse,
   PanchangamResponse,
@@ -15,6 +16,10 @@ import type {
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+
+const CACHE_PREFIX = "tk_api_cache_v1:";
+const memReadCache = new Map<string, { value: unknown; expiresAt: number }>();
+const inflightGets = new Map<string, Promise<unknown>>();
 
 export class ApiError extends Error {
   status: number;
@@ -38,6 +43,64 @@ function getFamilyProfileId(): string {
     return pid;
   } catch {
     return "local-household";
+  }
+}
+
+function readClientCache<T>(cacheKey: string): T | null {
+  const now = Date.now();
+  const mem = memReadCache.get(cacheKey);
+  if (mem) {
+    if (mem.expiresAt > now) return mem.value as T;
+    memReadCache.delete(cacheKey);
+  }
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${CACHE_PREFIX}${cacheKey}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { value: T; expiresAt: number };
+    if (parsed.expiresAt > now) {
+      memReadCache.set(cacheKey, parsed);
+      return parsed.value;
+    }
+    window.sessionStorage.removeItem(`${CACHE_PREFIX}${cacheKey}`);
+  } catch {
+    // ignore storage quota or parse errors
+  }
+  return null;
+}
+
+function writeClientCache(cacheKey: string, value: unknown, ttlMs: number): void {
+  const entry = { value, expiresAt: Date.now() + ttlMs };
+  memReadCache.set(cacheKey, entry);
+  if (memReadCache.size > 150) {
+    const firstKey = memReadCache.keys().next().value;
+    if (firstKey) memReadCache.delete(firstKey);
+  }
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      `${CACHE_PREFIX}${cacheKey}`,
+      JSON.stringify(entry)
+    );
+  } catch {
+    // ignore storage quota errors (e.g., large photo payloads)
+  }
+}
+
+function invalidateFamilyCache(): void {
+  for (const key of Array.from(memReadCache.keys())) {
+    if (key.includes("/family")) memReadCache.delete(key);
+  }
+  if (typeof window === "undefined") return;
+  try {
+    for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
+      const k = window.sessionStorage.key(i);
+      if (k && k.startsWith(CACHE_PREFIX) && k.includes("/family")) {
+        window.sessionStorage.removeItem(k);
+      }
+    }
+  } catch {
+    // ignore
   }
 }
 
@@ -74,6 +137,31 @@ async function requestJson<T>(
   return (await res.json()) as T;
 }
 
+async function cachedGet<T>(
+  path: string,
+  ttlMs: number,
+  profileScoped = false
+): Promise<T> {
+  const scope = profileScoped ? `${getFamilyProfileId()}:` : "";
+  const cacheKey = `${scope}${path}`;
+  const cached = readClientCache<T>(cacheKey);
+  if (cached !== null) return cached;
+
+  const existing = inflightGets.get(cacheKey);
+  if (existing) return existing as Promise<T>;
+
+  const promise = requestJson<T>(path)
+    .then((data) => {
+      writeClientCache(cacheKey, data, ttlMs);
+      return data;
+    })
+    .finally(() => {
+      inflightGets.delete(cacheKey);
+    });
+  inflightGets.set(cacheKey, promise);
+  return promise;
+}
+
 function locParams(loc: LocationItem): string {
   const q = new URLSearchParams({
     city: loc.city,
@@ -86,19 +174,40 @@ function locParams(loc: LocationItem): string {
   return q.toString();
 }
 
+const LONG_TTL_MS = 24 * 60 * 60 * 1000;
+const SHORT_TTL_MS = 5 * 60 * 1000;
+
 export const api = {
   searchLocations: (query: string) =>
-    requestJson<{ locations: LocationItem[] }>(
-      `/locations/search?q=${encodeURIComponent(query)}`
+    cachedGet<{ locations: LocationItem[] }>(
+      `/locations/search?q=${encodeURIComponent(query)}`,
+      LONG_TTL_MS
     ),
 
   getLunarClock: (loc: LocationItem) =>
     requestJson<LunarClockResponse>(`/lunar-clock?${locParams(loc)}`),
 
   getGregorianCalendar: (year: number, month: number, loc: LocationItem) =>
-    requestJson<GregorianCalendarResponse>(
-      `/calendar/gregorian?year=${year}&month=${month}&${locParams(loc)}`
+    cachedGet<GregorianCalendarResponse>(
+      `/calendar/gregorian?year=${year}&month=${month}&${locParams(loc)}`,
+      LONG_TTL_MS
     ),
+
+  getGregorianCalendarYear: async (year: number, loc: LocationItem) => {
+    const locQ = locParams(loc);
+    const res = await cachedGet<GregorianYearCalendarResponse>(
+      `/calendar/gregorian-year?year=${year}&${locQ}`,
+      LONG_TTL_MS
+    );
+    for (const m of res.months) {
+      writeClientCache(
+        `/calendar/gregorian?year=${year}&month=${m.month}&${locQ}`,
+        m,
+        LONG_TTL_MS
+      );
+    }
+    return res;
+  },
 
   getTeluguCalendar: (
     samvatsaraYear: number,
@@ -106,15 +215,17 @@ export const api = {
     isAdhika: boolean,
     loc: LocationItem
   ) =>
-    requestJson<TeluguCalendarResponse>(
+    cachedGet<TeluguCalendarResponse>(
       `/calendar/telugu?year=${samvatsaraYear}&masam=${encodeURIComponent(
         masamId
-      )}&adhika=${isAdhika}&${locParams(loc)}`
+      )}&adhika=${isAdhika}&${locParams(loc)}`,
+      LONG_TTL_MS
     ),
 
   getPanchangam: (date: string, loc: LocationItem) =>
-    requestJson<PanchangamResponse>(
-      `/panchangam?date=${encodeURIComponent(date)}&${locParams(loc)}`
+    cachedGet<PanchangamResponse>(
+      `/panchangam?date=${encodeURIComponent(date)}&${locParams(loc)}`,
+      SHORT_TTL_MS
     ),
 
   convertGregorianToTelugu: (payload: {
@@ -164,10 +275,11 @@ export const api = {
     }),
 
   getFestivals: (year: number, loc: LocationItem, category?: string) =>
-    requestJson<FestivalsResponse>(
+    cachedGet<FestivalsResponse>(
       `/festivals?year=${year}&${locParams(loc)}${
         category ? `&category=${encodeURIComponent(category)}` : ""
-      }`
+      }`,
+      LONG_TTL_MS
     ),
 
   register: (email: string, password: string, preferred_language: string) =>
@@ -196,32 +308,46 @@ export const api = {
     ),
 
   getFamily: () =>
-    requestJson<{ members: FamilyMember[] }>("/family"),
+    cachedGet<{ members: FamilyMember[] }>("/family", SHORT_TTL_MS, true),
 
   getFamilyEvents: (loc: LocationItem, year?: number) =>
-    requestJson<{
+    cachedGet<{
       events: FamilyCalendarEvent[];
     }>(
-      `/family/events?${locParams(loc)}${year ? `&year=${year}` : ""}`
+      `/family/events?${locParams(loc)}${year ? `&year=${year}` : ""}`,
+      SHORT_TTL_MS,
+      true
     ),
 
-  addFamilyMember: (payload: Omit<FamilyMember, "id">) =>
-    requestJson<FamilyMember>("/family", {
+  addFamilyMember: async (payload: Omit<FamilyMember, "id">) => {
+    const res = await requestJson<FamilyMember>("/family", {
       method: "POST",
       body: JSON.stringify(payload),
-    }),
+    });
+    invalidateFamilyCache();
+    return res;
+  },
 
-  updateFamilyMember: (
+  updateFamilyMember: async (
     id: string,
     payload: Partial<Omit<FamilyMember, "id">>
-  ) =>
-    requestJson<FamilyMember>(`/family/${encodeURIComponent(id)}`, {
+  ) => {
+    const res = await requestJson<FamilyMember>(`/family/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
-    }),
+    });
+    invalidateFamilyCache();
+    return res;
+  },
 
-  deleteFamilyMember: (id: string) =>
-    requestJson<{ deleted: boolean }>(`/family/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    }),
+  deleteFamilyMember: async (id: string) => {
+    const res = await requestJson<{ deleted: boolean }>(
+      `/family/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+      }
+    );
+    invalidateFamilyCache();
+    return res;
+  },
 };

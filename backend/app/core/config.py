@@ -23,7 +23,7 @@ class Settings(BaseSettings):
         Path(__file__).resolve().parents[2] / "data" / "ephemeris"
     )
     ephemeris_filename: str = "de440s.bsp"
-    rate_limit_per_minute: int = 120
+    rate_limit_per_minute: int = 240
 
 
 settings = Settings()

@@ -4,6 +4,8 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { AppProvider } from "@/hooks/useAppContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { LiveLunarClock } from "@/components/lunar-clock/LiveLunarClock";
+import { Time12HourInput } from "@/components/forms/Time12HourInput";
+import { formatTime12h } from "@/lib/timeFormat";
 import { buildWholeYearPrintableHtml } from "@/lib/printableCalendar";
 
 vi.mock("next/navigation", () => ({
@@ -209,5 +211,29 @@ describe("Phase 1 Frontend Foundation", () => {
     expect(html).not.toContain("ప్రత్యక్ష తిథి చక్రం");
     expect(html).not.toContain("దిన పంచాంగం");
     expect(html).not.toContain("తేదీ మార్పిడి");
+  });
+
+  it("Time12HourInput enforces 12-hour AM/PM selection while emitting canonical 24h strings", () => {
+    const onChange = vi.fn();
+    render(<Time12HourInput id="test-time" value="14:45" onChange={onChange} />);
+
+    const hourSelect = screen.getByLabelText("Hour (12-hour)") as HTMLSelectElement;
+    const minSelect = screen.getByLabelText("Minute") as HTMLSelectElement;
+    const periodSelect = screen.getByLabelText("AM or PM") as HTMLSelectElement;
+
+    expect(hourSelect.value).toBe("02");
+    expect(minSelect.value).toBe("45");
+    expect(periodSelect.value).toBe("PM");
+    expect(formatTime12h("14:45")).toBe("02:45 PM");
+    expect(formatTime12h("00:15")).toBe("12:15 AM");
+
+    fireEvent.change(hourSelect, { target: { value: "12" } });
+    expect(onChange).toHaveBeenLastCalledWith("12:45");
+
+    fireEvent.change(periodSelect, { target: { value: "AM" } });
+    expect(onChange).toHaveBeenLastCalledWith("02:45");
+
+    fireEvent.click(screen.getByLabelText("Clear birth time"));
+    expect(onChange).toHaveBeenLastCalledWith("");
   });
 });

@@ -2,6 +2,12 @@
 
 All notable changes to **తెలుగు కాలమానం (Telugu Kaalamaanam)** will be documented in this file.
 
+## [1.1.5] - 2026-12-29
+### Added & Improved
+- **12-Hour Cycle Birth & Reference Time Inputs (`Time12HourInput`):** Replaced browser-locale-dependent `<input type="time">` fields in Birthday Finder (`/birthday`), My Family (`/family`), and Date Converter (`/converter`) with an explicit 12-hour (`01–12 : 00–59 AM/PM`) selector and `formatTime12h` display helper.
+- **Persistent Database Cache (`calculation_cache`) & Singleflight Locking:** Added `CalculationCacheModel` (`calculation_cache` table) and `backend/app/core/cache.py` (RAM LRU + Neon PostgreSQL/SQLite persistence + per-key locking) across lunations, festivals, daily Panchangam, Gregorian/Telugu calendars, and upcoming birthdays, plus background startup prewarming for default Indian cities.
+- **Vectorized Astronomy & Single-Pass Whole-Year Calendar API:** Vectorized coarse crossing detection and batch sunrise/snapshot evaluations in `backend/app/astronomy/engine.py`, added `GET /api/v1/calendar/gregorian-year` for whole-year Print/Download in a single request, and added frontend read-through `sessionStorage`/memory caching + in-flight deduplication in `frontend/src/lib/api.ts`.
+
 ## [1.1.4] - 2026-12-29
 ### Changed
 - **Blank Default Form Inputs:** Removed hardcoded default birth date (`1999-04-26`), relationship (`Family`), and default birthplace city from the Birthday Finder (`/birthday`), Two-Way Date Converter (`/converter`), and My Family (`/family`) forms so users start with blank fields to enter their own details.

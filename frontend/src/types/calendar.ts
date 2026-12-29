@@ -127,6 +127,12 @@ export interface GregorianCalendarResponse {
   cells: CalendarCell[];
 }
 
+export interface GregorianYearCalendarResponse {
+  meta: ApiMeta;
+  year: number;
+  months: GregorianCalendarResponse[];
+}
+
 export interface TeluguCalendarDay {
   gregorian_date: string;
   tithi: BilingualLabel;

@@ -10,6 +10,7 @@ from app.astronomy.engine import (
     find_crossing_forward,
     snapshot_at,
 )
+from app.core.cache import cached_compute
 from app.core.knowledge_base import (
     AYANAMS,
     MASAMS,
@@ -100,20 +101,38 @@ def _build_lunation_dict(nm_prev: dt.datetime, nm_next: dt.datetime) -> dict:
 
 @lru_cache(maxsize=128)
 def all_lunations_for_year(approx_gregorian_year: int) -> tuple[dict, ...]:
-    """Compute and cache all Amanta lunations overlapping approx_gregorian_year."""
-    start_probe = dt.datetime(approx_gregorian_year, 1, 1, 0, 0, tzinfo=dt.timezone.utc) - dt.timedelta(days=34)
-    end_probe = dt.datetime(approx_gregorian_year, 12, 31, 23, 59, tzinfo=dt.timezone.utc) + dt.timedelta(days=92)
+    """Compute and cache (RAM + DB) all Amanta lunations overlapping approx_gregorian_year."""
 
-    nm_prev = find_crossing_backward(start_probe, 0.0, "tithi", max_days=32.0, step_hours=12.0)
-    lunations: list[dict] = []
-    while nm_prev < end_probe:
-        # Synodic month is always between 29.18 and 29.93 days
-        nm_next = find_crossing_forward(
-            nm_prev + dt.timedelta(days=27.5), 0.0, "tithi", max_days=4.5, step_hours=8.0
-        )
-        lunations.append(_build_lunation_dict(nm_prev, nm_next))
-        nm_prev = nm_next
-    return tuple(lunations)
+    def _compute() -> list[dict]:
+        start_probe = dt.datetime(approx_gregorian_year, 1, 1, 0, 0, tzinfo=dt.timezone.utc) - dt.timedelta(days=34)
+        end_probe = dt.datetime(approx_gregorian_year, 12, 31, 23, 59, tzinfo=dt.timezone.utc) + dt.timedelta(days=92)
+
+        nm_prev = find_crossing_backward(start_probe, 0.0, "tithi", max_days=32.0, step_hours=12.0)
+        raw_list: list[dict] = []
+        while nm_prev < end_probe:
+            nm_next = find_crossing_forward(
+                nm_prev + dt.timedelta(days=27.5), 0.0, "tithi", max_days=4.5, step_hours=8.0
+            )
+            info = _build_lunation_dict(nm_prev, nm_next)
+            raw_list.append(
+                {
+                    **info,
+                    "nm_prev_utc": info["nm_prev_utc"].isoformat(),
+                    "nm_next_utc": info["nm_next_utc"].isoformat(),
+                }
+            )
+            nm_prev = nm_next
+        return raw_list
+
+    raw_rows = cached_compute("lunations_year", (approx_gregorian_year,), _compute)
+    return tuple(
+        {
+            **r,
+            "nm_prev_utc": dt.datetime.fromisoformat(r["nm_prev_utc"]),
+            "nm_next_utc": dt.datetime.fromisoformat(r["nm_next_utc"]),
+        }
+        for r in raw_rows
+    )
 
 
 def find_lunation_for_masam(

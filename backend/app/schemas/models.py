@@ -140,6 +140,12 @@ class GregorianCalendarResponse(BaseModel):
     cells: list[CalendarCell]
 
 
+class GregorianYearCalendarResponse(BaseModel):
+    meta: ApiMeta
+    year: int
+    months: list[GregorianCalendarResponse]
+
+
 class TeluguCalendarDay(BaseModel):
     gregorian_date: str
     tithi: BilingualLabel

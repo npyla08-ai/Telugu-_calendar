@@ -12,6 +12,7 @@ from app.astronomy.engine import (
     sunrise_sunset_for_local_date,
 )
 from app.astronomy.telugu_calendar import find_lunation_for_masam, lunar_month_for_utc
+from app.core.cache import cached_compute
 from app.schemas.models import FestivalItem, LocationInput
 
 
@@ -93,10 +94,9 @@ def _fmt_win(t_start: dt.datetime, t_end: dt.datetime, tz: ZoneInfo) -> str:
     return f"{t_start.astimezone(tz).strftime('%b %d %H:%M')} → {t_end.astimezone(tz).strftime('%b %d %H:%M')}"
 
 
-@lru_cache(maxsize=64)
-def _compute_festivals_cached(
+def _compute_festivals_uncached(
     year: int, lat_r: float, lon_r: float, timezone_name: str
-) -> list[FestivalItem]:
+) -> list[dict]:
     loc = LocationInput(
         id="calc",
         city="Calc",
@@ -378,18 +378,36 @@ def _compute_festivals_cached(
         )
 
     items.sort(key=lambda x: x.gregorian_date)
-    return items
+    return [item.model_dump() for item in items]
+
+
+@lru_cache(maxsize=128)
+def _festivals_base_cached(
+    year: int, lat_r: float, lon_r: float, timezone_name: str
+) -> tuple[FestivalItem, ...]:
+    raw_items = cached_compute(
+        "festivals_year",
+        (year, lat_r, lon_r, timezone_name),
+        lambda: _compute_festivals_uncached(year, lat_r, lon_r, timezone_name),
+    )
+    return tuple(FestivalItem(**row) for row in raw_items)
 
 
 def get_festivals_for_year(
     year: int, location: LocationInput, category: str | None = None
 ) -> list[FestivalItem]:
-    all_items = _compute_festivals_cached(
+    base_items = _festivals_base_cached(
         year, round(location.latitude, 4), round(location.longitude, 4), location.timezone
     )
-    if category:
-        return [f for f in all_items if f.category == category]
-    return all_items
+    tz = ZoneInfo(location.timezone)
+    today_local = dt.datetime.now(dt.timezone.utc).astimezone(tz).date()
+    result: list[FestivalItem] = []
+    for f in base_items:
+        if category and f.category != category:
+            continue
+        gdate = dt.date.fromisoformat(f.gregorian_date)
+        result.append(f.model_copy(update={"days_until": (gdate - today_local).days}))
+    return result
 
 
 def festivals_for_year_by_date(year: int, location: LocationInput) -> dict[str, list[FestivalItem]]:

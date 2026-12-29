@@ -30,8 +30,12 @@ def _ensure_sqlite_dir(url: str) -> None:
 
 _db_url = _normalize_db_url(settings.database_url)
 _ensure_sqlite_dir(_db_url)
-connect_args = {"check_same_thread": False} if _db_url.startswith("sqlite") else {}
-engine = create_engine(_db_url, connect_args=connect_args, pool_pre_ping=True, future=True)
+_is_sqlite = _db_url.startswith("sqlite")
+connect_args = {"check_same_thread": False} if _is_sqlite else {}
+engine_kwargs = {"connect_args": connect_args, "pool_pre_ping": True, "future": True}
+if not _is_sqlite:
+    engine_kwargs.update({"pool_size": 5, "max_overflow": 10, "pool_recycle": 300})
+engine = create_engine(_db_url, **engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 
 
@@ -70,6 +74,18 @@ class FamilyMemberModel(Base):
     updated_at = Column(DateTime, nullable=False, default=lambda: dt.datetime.now(dt.timezone.utc))
 
     user = relationship("UserModel", back_populates="family_members")
+
+
+class CalculationCacheModel(Base):
+    __tablename__ = "calculation_cache"
+
+    cache_key = Column(String(255), primary_key=True)
+    calculation_type = Column(String(48), nullable=False, index=True)
+    engine_version = Column(String(24), nullable=False)
+    convention_version = Column(String(48), nullable=False)
+    calculated_data = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=lambda: dt.datetime.now(dt.timezone.utc))
+    expires_at = Column(DateTime, nullable=True, index=True)
 
 
 def init_db() -> None:

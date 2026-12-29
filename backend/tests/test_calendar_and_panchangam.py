@@ -68,3 +68,23 @@ def test_live_lunar_clock_endpoint():
     assert data["meta"]["data_status"] == "VERIFIED"
     assert data["tithi_start_utc"] < data["server_time_utc"] < data["tithi_end_utc"]
     assert data["current_tithi"]["id"] != data["next_tithi"]["id"]
+
+
+def test_gregorian_year_endpoint_and_db_cache():
+    from app.core.database import CalculationCacheModel, SessionLocal, init_db
+
+    init_db()
+    r = client.get("/api/v1/calendar/gregorian-year?year=2026&lat=17.6868&lon=83.2185&tz=Asia/Kolkata")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["year"] == 2026
+    assert len(body["months"]) == 12
+    assert [m["month"] for m in body["months"]] == list(range(1, 13))
+
+    with SessionLocal() as db:
+        cached_count = (
+            db.query(CalculationCacheModel)
+            .filter(CalculationCacheModel.calculation_type == "gregorian_year")
+            .count()
+        )
+        assert cached_count >= 1

@@ -254,12 +254,8 @@ export function CalendarDashboard() {
   const fetchWholeYearBundle = useCallback(
     async (targetYear: number) => {
       const clampedYear = Math.max(1850, Math.min(2150, targetYear));
-      const [months, festRes, famRes, membersRes] = await Promise.all([
-        Promise.all(
-          Array.from({ length: 12 }, (_, idx) =>
-            api.getGregorianCalendar(clampedYear, idx + 1, location)
-          )
-        ),
+      const [yearRes, festRes, famRes, membersRes] = await Promise.all([
+        api.getGregorianCalendarYear(clampedYear, location),
         api.getFestivals(clampedYear, location),
         api
           .getFamilyEvents(location, clampedYear)
@@ -270,7 +266,7 @@ export function CalendarDashboard() {
       ]);
       return {
         year: clampedYear,
-        months,
+        months: yearRes.months,
         familyEvents: famRes.events,
         familyMembers: membersRes.members,
         festivals: festRes.festivals,
