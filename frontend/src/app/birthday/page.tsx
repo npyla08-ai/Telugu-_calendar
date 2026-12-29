@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { DEFAULT_LOCATIONS } from "@/lib/locations";
 import { StatusNotice } from "@/components/shared/StatusNotice";
 import { Time12HourInput } from "@/components/forms/Time12HourInput";
-import { formatTime12h } from "@/lib/timeFormat";
+import { formatAnyLocalTimesTo12h, formatTime12h } from "@/lib/timeFormat";
 import type {
   BirthdayCalculationResponse,
   LocationItem,
@@ -319,7 +319,8 @@ export default function BirthdayPage() {
                         {birthResult.possible_tithis.map((pt, i) => (
                           <li key={i}>
                             {lang === "te" ? pt.item.te : pt.item.en}:{" "}
-                            {pt.start_local} → {pt.end_local}
+                            {formatAnyLocalTimesTo12h(pt.start_local)} →{" "}
+                            {formatAnyLocalTimesTo12h(pt.end_local)}
                           </li>
                         ))}
                       </ul>
@@ -335,7 +336,8 @@ export default function BirthdayPage() {
                         {birthResult.possible_nakshatras.map((pn, i) => (
                           <li key={i}>
                             {lang === "te" ? pn.item.te : pn.item.en}:{" "}
-                            {pn.start_local} → {pn.end_local}
+                            {formatAnyLocalTimesTo12h(pn.start_local)} →{" "}
+                            {formatAnyLocalTimesTo12h(pn.end_local)}
                           </li>
                         ))}
                       </ul>

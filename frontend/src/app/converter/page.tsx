@@ -5,7 +5,7 @@ import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
 import { StatusNotice } from "@/components/shared/StatusNotice";
 import { Time12HourInput } from "@/components/forms/Time12HourInput";
-import { formatTime12h } from "@/lib/timeFormat";
+import { formatAnyLocalTimesTo12h, formatTime12h } from "@/lib/timeFormat";
 import type {
   ConverterGregorianResponse,
   ConverterTeluguResponse,
@@ -316,7 +316,8 @@ export default function ConverterPage() {
                         {m.sunrise_relation}
                       </div>
                       <div className="mt-1 text-xs tabular-nums">
-                        {m.tithi_start_local} → {m.tithi_end_local}
+                        {formatAnyLocalTimesTo12h(m.tithi_start_local)} →{" "}
+                        {formatAnyLocalTimesTo12h(m.tithi_end_local)}
                       </div>
                     </div>
                   ))}

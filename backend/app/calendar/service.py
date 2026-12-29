@@ -7,7 +7,9 @@ import datetime as dt
 from zoneinfo import ZoneInfo
 
 from app.astronomy.engine import (
+    find_transitions_in_window,
     snapshots_at_many,
+    sunrises_and_sunsets_for_date_range,
     sunrises_for_date_range,
 )
 from app.astronomy.telugu_calendar import (
@@ -17,6 +19,7 @@ from app.astronomy.telugu_calendar import (
 )
 from app.core.cache import cached_compute, put_cached
 from app.festivals.engine import festivals_for_year_by_date
+from app.panchangam.service import compute_compact_day_timings, format_local_dt
 from app.schemas.models import (
     BilingualLabel,
     CalendarCell,
@@ -61,6 +64,10 @@ def _assemble_gregorian_month(
     year: int,
     month: int,
     snaps_by_date: dict[dt.date, dict],
+    sr_ss_map: dict[dt.date, tuple[dt.datetime | None, dt.datetime | None, dt.datetime, dt.datetime]],
+    tithi_windows: list[dict],
+    nak_windows: list[dict],
+    tz: ZoneInfo,
     lunations: list[dict],
     fest_by_date: dict[str, list],
 ) -> dict:
@@ -76,18 +83,32 @@ def _assemble_gregorian_month(
     seen_masams: list[str] = []
     samv_summary = None
     cached_linfo = None
+    win_idx = 0
 
     for day in range(1, num_days + 1):
         d = dt.date(year, month, day)
         d_iso = d.isoformat()
         snap = snaps_by_date[d]
         ref_utc = snap["utc"]
+        sr_utc, ss_utc, day_start_utc, day_end_utc = sr_ss_map[d]
         if (
             cached_linfo is None
             or not (cached_linfo["nm_prev_utc"] <= ref_utc < cached_linfo["nm_next_utc"])
         ):
             cached_linfo = _find_lunation_for_instant(ref_utc, lunations)
         linfo = cached_linfo
+
+        while win_idx < len(tithi_windows) and tithi_windows[win_idx]["end_utc"] <= ref_utc:
+            win_idx += 1
+        tithi_end_local = None
+        if win_idx < len(tithi_windows):
+            w = tithi_windows[win_idx]
+            if w["start_utc"] <= ref_utc < w["end_utc"]:
+                tithi_end_local, _ = format_local_dt(w["end_utc"], tz, d)
+
+        compact_timings = compute_compact_day_timings(
+            d, sr_utc, ss_utc, nak_windows, day_start_utc, day_end_utc, tz
+        )
 
         t_num = snap["tithi_number"]
         t_status = "REGULAR"
@@ -128,6 +149,14 @@ def _assemble_gregorian_month(
                 day=day,
                 in_current_month=True,
                 sunrise_tithi=BilingualLabel(**snap["tithi"]),
+                tithi_end_local=tithi_end_local,
+                sunrise_nakshatra=BilingualLabel(**snap["nakshatra"]),
+                sunrise_local=sr_utc.astimezone(tz).strftime("%H:%M") if sr_utc else None,
+                abhijit_local=compact_timings["abhijit_local"],
+                amrita_local=compact_timings["amrita_local"],
+                rahu_kalam_local=compact_timings["rahu_kalam_local"],
+                durmuhurtham_local=compact_timings["durmuhurtham_local"],
+                varjyam_local=compact_timings["varjyam_local"],
                 tithi_status=t_status,
                 paksham=BilingualLabel(**snap["paksham"]),
                 masam=BilingualLabel(**linfo["masam"]),
@@ -167,16 +196,25 @@ def _compute_gregorian_month_raw(
         longitude=lon_r,
         timezone=timezone_name,
     )
-    sr_map = sunrises_for_date_range(start_d, end_d, lat_r, lon_r, timezone_name)
+    tz = ZoneInfo(timezone_name)
+    sr_ss_map = sunrises_and_sunsets_for_date_range(start_d, end_d, lat_r, lon_r, timezone_name)
     dates = [dt.date(year, month, day) for day in range(1, num_days + 1)]
     refs = [
-        (sr_map[d][0] or (sr_map[d][1] + dt.timedelta(hours=12))) for d in dates
+        (sr_ss_map[d][0] or (sr_ss_map[d][2] + dt.timedelta(hours=12))) for d in dates
     ]
     snaps = snapshots_at_many(refs)
     snaps_by_date = {d: s for d, s in zip(dates, snaps)}
+    tithi_wins = find_transitions_in_window(refs[0], refs[-1] + dt.timedelta(hours=6), "tithi")
+    nak_wins = find_transitions_in_window(
+        sr_ss_map[dates[0]][2] - dt.timedelta(hours=12),
+        sr_ss_map[dates[-1]][3] + dt.timedelta(hours=12),
+        "nakshatra",
+    )
     lunations = _build_lunation_lookup(year)
     fest_by_date = festivals_for_year_by_date(year, loc)
-    return _assemble_gregorian_month(year, month, snaps_by_date, lunations, fest_by_date)
+    return _assemble_gregorian_month(
+        year, month, snaps_by_date, sr_ss_map, tithi_wins, nak_wins, tz, lunations, fest_by_date
+    )
 
 
 def build_gregorian_month(
@@ -206,20 +244,27 @@ def _compute_gregorian_year_raw(
         longitude=lon_r,
         timezone=timezone_name,
     )
-    sr_map = sunrises_for_date_range(start_d, end_d, lat_r, lon_r, timezone_name)
-    all_dates = sorted(sr_map.keys())
+    tz = ZoneInfo(timezone_name)
+    sr_ss_map = sunrises_and_sunsets_for_date_range(start_d, end_d, lat_r, lon_r, timezone_name)
+    all_dates = sorted(sr_ss_map.keys())
     refs = [
-        (sr_map[d][0] or (sr_map[d][1] + dt.timedelta(hours=12))) for d in all_dates
+        (sr_ss_map[d][0] or (sr_ss_map[d][2] + dt.timedelta(hours=12))) for d in all_dates
     ]
     snaps = snapshots_at_many(refs)
     snaps_by_date = {d: s for d, s in zip(all_dates, snaps)}
+    tithi_wins = find_transitions_in_window(refs[0], refs[-1] + dt.timedelta(hours=6), "tithi")
+    nak_wins = find_transitions_in_window(
+        sr_ss_map[all_dates[0]][2] - dt.timedelta(hours=12),
+        sr_ss_map[all_dates[-1]][3] + dt.timedelta(hours=12),
+        "nakshatra",
+    )
     lunations = _build_lunation_lookup(year)
     fest_by_date = festivals_for_year_by_date(year, loc)
 
     months: list[dict] = []
     for month in range(1, 13):
         m_payload = _assemble_gregorian_month(
-            year, month, snaps_by_date, lunations, fest_by_date
+            year, month, snaps_by_date, sr_ss_map, tithi_wins, nak_wins, tz, lunations, fest_by_date
         )
         put_cached(
             "gregorian_month",

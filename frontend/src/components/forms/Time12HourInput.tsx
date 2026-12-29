@@ -46,13 +46,21 @@ export function Time12HourInput({ id, value, onChange }: Time12HourInputProps) {
   };
 
   return (
-    <div className="flex items-center gap-1.5" role="group">
+    <div
+      className="grid w-full max-w-full items-center gap-1.5"
+      style={{
+        gridTemplateColumns: hasValue
+          ? "minmax(0, 1fr) auto minmax(0, 1fr) minmax(68px, 0.9fr) auto"
+          : "minmax(0, 1fr) auto minmax(0, 1fr) minmax(68px, 0.9fr)",
+      }}
+      role="group"
+    >
       <select
         id={id}
         aria-label="Hour (12-hour)"
         value={hour12}
         onChange={(e) => handleHourChange(e.target.value)}
-        className="cosmic-input min-w-0 flex-1 px-2"
+        className="cosmic-input min-w-0 w-full px-2 text-center"
       >
         <option value="">--</option>
         {HOURS_12.map((h) => (
@@ -61,14 +69,18 @@ export function Time12HourInput({ id, value, onChange }: Time12HourInputProps) {
           </option>
         ))}
       </select>
-      <span aria-hidden="true" className="text-sm font-bold" style={{ color: "var(--text-secondary)" }}>
+      <span
+        aria-hidden="true"
+        className="text-sm font-bold"
+        style={{ color: "var(--text-secondary)" }}
+      >
         :
       </span>
       <select
         aria-label="Minute"
         value={minute}
         onChange={(e) => handleMinuteChange(e.target.value)}
-        className="cosmic-input min-w-0 flex-1 px-2"
+        className="cosmic-input min-w-0 w-full px-2 text-center"
       >
         <option value="">--</option>
         {MINUTES.map((m) => (
@@ -82,7 +94,7 @@ export function Time12HourInput({ id, value, onChange }: Time12HourInputProps) {
         value={period}
         disabled={!hasValue}
         onChange={(e) => handlePeriodChange(e.target.value as "AM" | "PM")}
-        className="cosmic-input w-[72px] shrink-0 px-2"
+        className="cosmic-input min-w-0 w-full px-2 text-center"
       >
         <option value="AM">AM</option>
         <option value="PM">PM</option>
@@ -92,8 +104,8 @@ export function Time12HourInput({ id, value, onChange }: Time12HourInputProps) {
           type="button"
           onClick={() => onChange("")}
           aria-label="Clear birth time"
-          className="cosmic-btn shrink-0 px-2.5 text-xs"
-          style={{ minHeight: "40px" }}
+          className="cosmic-btn shrink-0 px-2 text-sm"
+          style={{ minWidth: "40px" }}
         >
           ×
         </button>

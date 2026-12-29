@@ -13,6 +13,19 @@ export function formatTime12h(timeStr?: string | null): string {
   return `${String(hour12).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${period}`;
 }
 
+/**
+ * Convert any 24-hour HH:MM(:SS) occurrences inside local datetime strings
+ * (e.g. "06:44:12", "2026-12-30 02:14", "Mar 19 14:30") into 12-hour AM/PM strings.
+ */
+export function formatAnyLocalTimesTo12h(text?: string | null): string {
+  if (!text || !text.trim()) return "";
+  // Avoid double-converting strings that already carry AM/PM
+  if (/\b(AM|PM)\b/i.test(text)) return text;
+  return text.replace(/\b(\d{2}):(\d{2})(?::(\d{2}))?\b/g, (_m, hh, mm) =>
+    formatTime12h(`${hh}:${mm}`)
+  );
+}
+
 export function parseTime24To12Parts(timeStr?: string | null): {
   hour12: string;
   minute: string;

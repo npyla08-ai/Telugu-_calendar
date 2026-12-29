@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_name: str = "Telugu Kaalamaanam API"
-    engine_version: str = "0.2.0"
+    engine_version: str = "0.4.0"
     convention_id: str = "DRIK_GANITHA_AMANTA_LAHIRI"
     ayanamsa_name: str = "LAHIRI"
     supported_min_year: int = 1850

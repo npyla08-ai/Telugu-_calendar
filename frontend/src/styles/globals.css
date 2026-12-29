@@ -6,6 +6,7 @@
   --bg-card: #111A30;
   --bg-card-hover: #172340;
   --accent-primary: #DFBD78;
+  --accent-gold: #DFBD78;
   --accent-soft: rgba(223, 189, 120, 0.14);
   --text-primary: #F0EEE8;
   --text-secondary: #9BA9C0;
@@ -13,21 +14,38 @@
   --status-success: #81C5A3;
   --status-warning: #E3AA67;
   --status-error: #E28C8C;
+  --cal-header-bg: linear-gradient(135deg, #162241, #0E162B);
+  --cal-header-text: #DFBD78;
+  --cal-weekday-bg: #1B2746;
+  --cal-weekday-text: #F0EEE8;
+  --cal-today-bg: rgba(223, 189, 120, 0.18);
+  --cal-today-border: #DFBD78;
+  --cal-fest-bg: rgba(223, 189, 120, 0.08);
+  --cal-ring-metal: linear-gradient(180deg, #F5E0A8 0%, #DFBD78 65%, #8E6E2E 100%);
 }
 
 html[data-theme="light"] {
   color-scheme: light;
-  --bg-main: #F7F4ED;
-  --bg-card: #FFFDF8;
-  --bg-card-hover: #F3EDE0;
-  --accent-primary: #806025;
-  --accent-soft: rgba(128, 96, 37, 0.10);
-  --text-primary: #252D40;
-  --text-secondary: #5B5650;
-  --border: #DED5C2;
-  --status-success: #2E7D57;
+  --bg-main: #FFFDF8;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #FFF6DC;
+  --accent-primary: #7A0F1F;
+  --accent-gold: #FFB400;
+  --accent-soft: rgba(255, 180, 0, 0.16);
+  --text-primary: #2B1016;
+  --text-secondary: #6E333C;
+  --border: rgba(180, 118, 22, 0.28);
+  --status-success: #1D6B3A;
   --status-warning: #A6631B;
-  --status-error: #B83B3B;
+  --status-error: #B81D33;
+  --cal-header-bg: linear-gradient(135deg, #7A0F1F, #961A2E);
+  --cal-header-text: #FFD970;
+  --cal-weekday-bg: #7A1424;
+  --cal-weekday-text: #FFFDF8;
+  --cal-today-bg: rgba(255, 180, 0, 0.28);
+  --cal-today-border: #B37700;
+  --cal-fest-bg: #FFF9EB;
+  --cal-ring-metal: linear-gradient(180deg, #FFE48A 0%, #FFB400 65%, #9B6500 100%);
 }
 
 * {
@@ -38,36 +56,139 @@ body {
   margin: 0;
   background-color: var(--bg-main);
   color: var(--text-primary);
-  font-family: "Noto Sans Telugu", "Inter", system-ui, -apple-system, sans-serif;
+  font-family: "Anek Telugu", "Noto Sans Telugu", "Inter", system-ui, -apple-system, sans-serif;
   line-height: 1.6;
   transition: background-color 200ms ease, color 200ms ease;
 }
 
-.cosmic-hero {
-  background: radial-gradient(ellipse at 92% 24%, rgba(54, 65, 92, 0.85), var(--bg-card) 68%);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
+@layer components {
+  .cosmic-hero {
+    background: radial-gradient(ellipse at 92% 24%, rgba(54, 65, 92, 0.85), var(--bg-card) 68%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
 
-html[data-theme="light"] .cosmic-hero {
-  background: radial-gradient(ellipse at 92% 24%, rgba(223, 189, 120, 0.22), var(--bg-card) 68%);
-}
+  html[data-theme="light"] .cosmic-hero {
+    background: linear-gradient(135deg, #FFFDF8 0%, #FFF3CF 100%);
+    border-top: 4px solid #7A0F1F;
+    box-shadow: 0 6px 20px rgba(122, 15, 31, 0.08);
+  }
 
-.cosmic-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
+  .cosmic-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
 
-.cosmic-input {
-  background-color: var(--bg-main);
-  border: 1px solid var(--border);
-  color: var(--text-primary);
-  border-radius: 8px;
-  min-height: 44px;
-  padding: 10px 12px;
-  width: 100%;
-  transition: border-color 180ms ease;
+  html[data-theme="light"] .cosmic-card {
+    box-shadow: 0 3px 12px rgba(122, 15, 31, 0.06);
+  }
+
+  /* Wall-calendar Panchangam book container */
+  .cal-book {
+    position: relative;
+    padding-top: 12px;
+  }
+
+  .cal-rings {
+    position: absolute;
+    top: 2px;
+    left: 24px;
+    right: 24px;
+    z-index: 6;
+    display: flex;
+    justify-content: space-around;
+    pointer-events: none;
+  }
+
+  .cal-ring {
+    width: 12px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--cal-ring-metal);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(0, 0, 0, 0.25);
+  }
+
+  .cal-book-inner {
+    background-color: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: inset 0 -6px 0 var(--accent-soft), 0 10px 26px rgba(0, 0, 0, 0.16);
+  }
+
+  .cal-book-header {
+    background: var(--cal-header-bg);
+    color: var(--cal-header-text);
+    padding: 16px 14px 12px;
+  }
+
+  .cal-weekday-bar {
+    background: var(--cal-weekday-bg);
+    color: var(--cal-weekday-text);
+  }
+
+  .cal-cell {
+    position: relative;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+  }
+
+  .cal-cell:hover {
+    border-color: var(--accent-primary);
+    background-color: var(--bg-card-hover);
+  }
+
+  .cal-ear {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 11px;
+    height: 11px;
+    background: linear-gradient(135deg, transparent 50%, var(--accent-gold) 50%);
+    opacity: 0.55;
+    pointer-events: none;
+    border-radius: 0 0 3px 0;
+  }
+
+  .cosmic-input {
+    background-color: var(--bg-main);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    border-radius: 8px;
+    min-height: 44px;
+    padding: 10px 12px;
+    width: 100%;
+    transition: border-color 180ms ease;
+  }
+
+  .cosmic-btn {
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 8px;
+    padding: 10px 16px;
+    border: 1px solid var(--border);
+    background-color: var(--bg-card);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 180ms ease, border-color 180ms ease, transform 150ms ease;
+  }
+
+  .cosmic-btn:hover {
+    border-color: var(--accent-primary);
+    background-color: var(--bg-card-hover);
+  }
+
+  .cosmic-btn-primary {
+    background-color: var(--accent-primary);
+    color: #090F20;
+    border-color: var(--accent-primary);
+    font-weight: 700;
+  }
+
+  html[data-theme="light"] .cosmic-btn-primary {
+    color: #FFFDF8;
+  }
 }
 
 .cosmic-input:focus-visible,
@@ -76,34 +197,6 @@ a:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
-}
-
-.cosmic-btn {
-  min-height: 44px;
-  min-width: 44px;
-  border-radius: 8px;
-  padding: 10px 16px;
-  border: 1px solid var(--border);
-  background-color: var(--bg-card);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: background-color 180ms ease, border-color 180ms ease, transform 150ms ease;
-}
-
-.cosmic-btn:hover {
-  border-color: var(--accent-primary);
-  background-color: var(--bg-card-hover);
-}
-
-.cosmic-btn-primary {
-  background-color: var(--accent-primary);
-  color: #090F20;
-  border-color: var(--accent-primary);
-  font-weight: 700;
-}
-
-html[data-theme="light"] .cosmic-btn-primary {
-  color: #FFFDF8;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -121,6 +214,11 @@ html[data-theme="light"] .cosmic-btn-primary {
   @page {
     size: landscape;
     margin: 7mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .no-print {
@@ -146,8 +244,8 @@ html[data-theme="light"] .cosmic-btn-primary {
   }
 
   .print-month-cell {
-    min-height: 76px !important;
-    padding: 4px 5px !important;
+    min-height: 56px !important;
+    padding: 2px 4px !important;
   }
 
   .print-passport-photo {

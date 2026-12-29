@@ -448,6 +448,51 @@ def find_transitions_in_window(
     step = _limb_step_deg(kind)
     total = int(round(360.0 / step))
 
+    span_days = (_to_utc(end_utc) - _to_utc(start_utc)).total_seconds() / 86400.0
+    if span_days > 2.5:
+        # Single vectorized coarse grid scan across the entire multi-day window
+        jd_s = float(to_sf_time(start_utc).tt)
+        jd_e = float(to_sf_time(end_utc).tt)
+        grid_step = 2.0 / 24.0
+        jds = np.arange(jd_s - 2.0, jd_e + 2.5, grid_step, dtype=np.float64)
+        angles = _limb_angle_array(ts.tt_jd(jds), kind)
+        idxs = np.mod((angles // step).astype(int), total)
+
+        crossings: list[tuple[int, dt.datetime]] = []
+        for i in range(1, len(jds)):
+            prev_i = int(idxs[i - 1])
+            curr_i = int(idxs[i])
+            if prev_i == curr_i:
+                continue
+            target_deg = (curr_i * step) % 360.0
+
+            def eval_diff(jd_tt: float, td: float = target_deg) -> float:
+                return signed_angle_diff(_limb_angle_value(ts.tt_jd(jd_tt), kind), td)
+
+            root_jd = brent_root(eval_diff, float(jds[i - 1]), float(jds[i]), tol=1e-7)
+            crossings.append((curr_i, sf_time_to_utc(ts.tt_jd(root_jd))))
+
+        windows_fast: list[dict] = []
+        for k in range(len(crossings) - 1):
+            c_idx, c_start = crossings[k]
+            _, c_end = crossings[k + 1]
+            if c_end <= start_utc:
+                continue
+            label, _ = _label_for_kind_index(kind, c_idx)
+            windows_fast.append(
+                {
+                    "index": c_idx + 1,
+                    "item": label,
+                    "pada": None,
+                    "start_utc": c_start,
+                    "end_utc": c_end,
+                }
+            )
+            if c_end >= end_utc:
+                break
+        if windows_fast and windows_fast[0]["start_utc"] <= start_utc and windows_fast[-1]["end_utc"] >= end_utc:
+            return windows_fast
+
     # Determine initial index at start_utc
     t_start = to_sf_time(start_utc)
     angle0 = _limb_angle_value(t_start, kind)
@@ -574,6 +619,54 @@ def sunrises_for_date_range(
         ds_utc = ds_local.astimezone(dt.timezone.utc)
         de_utc = (ds_local + dt.timedelta(days=1)).astimezone(dt.timezone.utc)
         result[cur] = (risings_by_date.get(cur), ds_utc, de_utc)
+        cur += dt.timedelta(days=1)
+    return result
+
+
+def sunrises_and_sunsets_for_date_range(
+    start_date: dt.date,
+    end_date: dt.date,
+    latitude: float,
+    longitude: float,
+    timezone_name: str,
+) -> dict[dt.date, tuple[Optional[dt.datetime], Optional[dt.datetime], dt.datetime, dt.datetime]]:
+    """Batch local sunrise & sunset lookup over [start_date, end_date] in two vectorized almanac calls."""
+    ensure_supported_year(start_date.year)
+    ensure_supported_year(end_date.year)
+    tz = ZoneInfo(timezone_name)
+    range_start_local = dt.datetime.combine(start_date, dt.time(0, 0, 0), tzinfo=tz)
+    range_end_local = dt.datetime.combine(end_date + dt.timedelta(days=1), dt.time(0, 0, 0), tzinfo=tz)
+
+    t0 = to_sf_time(range_start_local.astimezone(dt.timezone.utc))
+    t1 = to_sf_time(range_end_local.astimezone(dt.timezone.utc))
+    _, _, earth, sun, _ = _load_skyfield()
+    observer = earth + wgs84.latlon(round(latitude, 4), round(longitude, 4))
+    sr_t, sr_y = almanac.find_risings(observer, sun, t0, t1)
+    ss_t, ss_y = almanac.find_settings(observer, sun, t0, t1)
+
+    risings_by_date: dict[dt.date, dt.datetime] = {}
+    for t, y in zip(sr_t, sr_y):
+        if y:
+            sr_utc = sf_time_to_utc(t)
+            loc_d = sr_utc.astimezone(tz).date()
+            if loc_d not in risings_by_date:
+                risings_by_date[loc_d] = sr_utc
+
+    settings_by_date: dict[dt.date, dt.datetime] = {}
+    for t, y in zip(ss_t, ss_y):
+        if y:
+            ss_utc = sf_time_to_utc(t)
+            loc_d = ss_utc.astimezone(tz).date()
+            if loc_d not in settings_by_date:
+                settings_by_date[loc_d] = ss_utc
+
+    result: dict[dt.date, tuple[Optional[dt.datetime], Optional[dt.datetime], dt.datetime, dt.datetime]] = {}
+    cur = start_date
+    while cur <= end_date:
+        ds_local = dt.datetime.combine(cur, dt.time(0, 0, 0), tzinfo=tz)
+        ds_utc = ds_local.astimezone(dt.timezone.utc)
+        de_utc = (ds_local + dt.timedelta(days=1)).astimezone(dt.timezone.utc)
+        result[cur] = (risings_by_date.get(cur), settings_by_date.get(cur), ds_utc, de_utc)
         cur += dt.timedelta(days=1)
     return result
 

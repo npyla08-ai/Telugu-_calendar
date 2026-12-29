@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
+import { formatAnyLocalTimesTo12h } from "@/lib/timeFormat";
 import { StatusNotice } from "@/components/shared/StatusNotice";
 import type { FamilyCalendarEvent, FestivalsResponse } from "@/types/calendar";
 
@@ -261,7 +262,7 @@ export default function FestivalsPage() {
                 {f.observance_window_local && (
                   <div className="mt-1">
                     <strong>{tr("సమయం:", "Window:")}</strong>{" "}
-                    {f.observance_window_local}
+                    {formatAnyLocalTimesTo12h(f.observance_window_local)}
                   </div>
                 )}
               </div>

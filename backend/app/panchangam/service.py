@@ -15,7 +15,15 @@ from app.astronomy.engine import (
 )
 from app.astronomy.telugu_calendar import ayanam_for_utc, lunar_month_for_utc
 from app.core.cache import cached_compute
-from app.core.knowledge_base import WEEKDAYS
+from app.core.knowledge_base import (
+    GOWRI_DAY_BY_WEEKDAY,
+    GOWRI_NIGHT_BY_WEEKDAY,
+    GOWRI_SEGMENTS,
+    HORA_PLANETS,
+    HORA_WEEKDAY_START_IDX,
+    RASHIS,
+    WEEKDAYS,
+)
 from app.schemas.models import (
     BilingualLabel,
     DailyTimings,
@@ -103,7 +111,7 @@ def _calculate_daily_timings(
     day_end_utc: dt.datetime,
     tz: ZoneInfo,
 ) -> DailyTimings:
-    rahu = yama = gulika = abhijit = None
+    rahu = yama = gulika = abhijit = brahma = pradosha = nishita = None
     durmuhurthams: list[TimeWindow] = []
     wd = _sun_weekday_idx(local_date)
 
@@ -119,6 +127,27 @@ def _calculate_daily_timings(
         rahu = slot8(_RAHU_SLOT[wd], "RAHU_KALAM", "రాహుకాలం", "Rahu Kalam")
         yama = slot8(_YAMA_SLOT[wd], "YAMAGANDAM", "యమగండం", "Yamagandam")
         gulika = slot8(_GULIKA_SLOT[wd], "GULIKA_KALAM", "గుళిక కాలం", "Gulika Kalam")
+
+        brahma = _make_time_window(
+            "BRAHMA_MUHURTHAM",
+            "బ్రహ్మ ముహూర్తం",
+            "Brahma Muhurtham",
+            sunrise_utc - dt.timedelta(minutes=96),
+            sunrise_utc - dt.timedelta(minutes=48),
+            tz,
+            local_date,
+            True,
+        )
+        pradosha = _make_time_window(
+            "PRADOSHA_KALAM",
+            "ప్రదోష కాలం",
+            "Pradosha Kalam",
+            sunset_utc,
+            sunset_utc + dt.timedelta(minutes=72),
+            tz,
+            local_date,
+            True,
+        )
 
         part15 = day_len / 15
         abhijit = _make_time_window(
@@ -145,20 +174,31 @@ def _calculate_daily_timings(
                     False,
                 )
             )
-        if wd == 2 and next_sunrise_utc and next_sunrise_utc > sunset_utc:
+        if next_sunrise_utc and next_sunrise_utc > sunset_utc:
             night_part15 = (next_sunrise_utc - sunset_utc) / 15
-            durmuhurthams.append(
-                _make_time_window(
-                    "DURMUHURTHAM_NIGHT",
-                    "దుర్ముహూర్తం (రాత్రి)",
-                    "Durmuhurtham (Night)",
-                    sunset_utc + night_part15 * 6,
-                    sunset_utc + night_part15 * 7,
-                    tz,
-                    local_date,
-                    False,
-                )
+            nishita = _make_time_window(
+                "NISHITA_MUHURTHAM",
+                "నిశీథ ముహూర్తం",
+                "Nishita Muhurtham",
+                sunset_utc + night_part15 * 7,
+                sunset_utc + night_part15 * 8,
+                tz,
+                local_date,
+                True,
             )
+            if wd == 2:
+                durmuhurthams.append(
+                    _make_time_window(
+                        "DURMUHURTHAM_NIGHT",
+                        "దుర్ముహూర్తం (రాత్రి)",
+                        "Durmuhurtham (Night)",
+                        sunset_utc + night_part15 * 6,
+                        sunset_utc + night_part15 * 7,
+                        tz,
+                        local_date,
+                        False,
+                    )
+                )
 
     varjyam_list: list[TimeWindow] = []
     amrita_list: list[TimeWindow] = []
@@ -198,10 +238,159 @@ def _calculate_daily_timings(
         yamagandam=yama,
         gulika_kalam=gulika,
         abhijit_muhurtham=abhijit,
+        brahma_muhurtham=brahma,
+        pradosha_kalam=pradosha,
+        nishita_muhurtham=nishita,
         durmuhurtham=durmuhurthams,
         varjyam=varjyam_list,
         amrita_ghadiyalu=amrita_list,
     )
+
+
+def compute_compact_day_timings(
+    local_date: dt.date,
+    sunrise_utc: Optional[dt.datetime],
+    sunset_utc: Optional[dt.datetime],
+    nak_windows: list[dict],
+    day_start_utc: dt.datetime,
+    day_end_utc: dt.datetime,
+    tz: ZoneInfo,
+) -> dict[str, Optional[str]]:
+    """Compute concise daily timing strings matching Daily Panchangam for calendar cells."""
+    wd = _sun_weekday_idx(local_date)
+    abhijit_str: Optional[str] = None
+    rahu_str: Optional[str] = None
+    dur_str: Optional[str] = None
+
+    def _fmt_span(s: dt.datetime, e: dt.datetime) -> str:
+        sl, _ = format_local_dt(s, tz, local_date)
+        el, _ = format_local_dt(e, tz, local_date)
+        return f"{sl} - {el}"
+
+    if sunrise_utc and sunset_utc and sunset_utc > sunrise_utc:
+        day_len = sunset_utc - sunrise_utc
+        part8 = day_len / 8
+        r_slot = _RAHU_SLOT[wd]
+        rahu_str = _fmt_span(sunrise_utc + part8 * (r_slot - 1), sunrise_utc + part8 * r_slot)
+
+        part15 = day_len / 15
+        abhijit_str = _fmt_span(sunrise_utc + part15 * 7, sunrise_utc + part15 * 8)
+
+        d_slots = _DURMUHURTHAM_DAY_SLOTS[wd]
+        if d_slots:
+            s0 = d_slots[0]
+            dur_str = _fmt_span(sunrise_utc + part15 * (s0 - 1), sunrise_utc + part15 * s0)
+
+    varjyam_str: Optional[str] = None
+    amrita_str: Optional[str] = None
+    for nw in nak_windows:
+        if nw["end_utc"] <= day_start_utc or nw["start_utc"] >= day_end_utc:
+            continue
+        nak_idx = nw["index"]
+        n_start = nw["start_utc"]
+        ghadi = (nw["end_utc"] - n_start) / 60.0
+
+        if varjyam_str is None:
+            v_s = n_start + ghadi * _VARJYAM_START_GHADI[nak_idx]
+            v_e = v_s + ghadi * 4.0
+            if v_e > day_start_utc and v_s < day_end_utc:
+                varjyam_str = _fmt_span(v_s, v_e)
+
+        if amrita_str is None:
+            a_s = n_start + ghadi * _AMRITA_START_GHADI[nak_idx]
+            a_e = a_s + ghadi * 4.0
+            if a_e > day_start_utc and a_s < day_end_utc:
+                amrita_str = _fmt_span(a_s, a_e)
+
+    return {
+        "abhijit_local": abhijit_str,
+        "amrita_local": amrita_str,
+        "rahu_kalam_local": rahu_str,
+        "durmuhurtham_local": dur_str,
+        "varjyam_local": varjyam_str,
+    }
+
+
+def _calculate_hora_and_gowri(
+    local_date: dt.date,
+    sunrise_utc: Optional[dt.datetime],
+    sunset_utc: Optional[dt.datetime],
+    next_sunrise_utc: Optional[dt.datetime],
+    tz: ZoneInfo,
+) -> tuple[list[TimeWindow], list[TimeWindow], list[TimeWindow], list[TimeWindow]]:
+    hora_day: list[TimeWindow] = []
+    hora_night: list[TimeWindow] = []
+    gowri_day: list[TimeWindow] = []
+    gowri_night: list[TimeWindow] = []
+
+    wd = _sun_weekday_idx(local_date)
+    if sunrise_utc and sunset_utc and sunset_utc > sunrise_utc:
+        h_start = HORA_WEEKDAY_START_IDX[wd]
+        h_step = (sunset_utc - sunrise_utc) / 12
+        for i in range(12):
+            lbl, is_good = HORA_PLANETS[(h_start + i) % 7]
+            hora_day.append(
+                _make_time_window(
+                    f"HORA_{lbl['id']}",
+                    lbl["te"],
+                    lbl["en"],
+                    sunrise_utc + h_step * i,
+                    sunrise_utc + h_step * (i + 1),
+                    tz,
+                    local_date,
+                    is_good,
+                )
+            )
+        g_step = (sunset_utc - sunrise_utc) / 8
+        for i, seg_key in enumerate(GOWRI_DAY_BY_WEEKDAY[wd]):
+            lbl, is_good = GOWRI_SEGMENTS[seg_key]
+            gowri_day.append(
+                _make_time_window(
+                    lbl["id"],
+                    lbl["te"],
+                    lbl["en"],
+                    sunrise_utc + g_step * i,
+                    sunrise_utc + g_step * (i + 1),
+                    tz,
+                    local_date,
+                    is_good,
+                )
+            )
+
+    if sunset_utc and next_sunrise_utc and next_sunrise_utc > sunset_utc:
+        h_start = HORA_WEEKDAY_START_IDX[wd]
+        hn_step = (next_sunrise_utc - sunset_utc) / 12
+        for i in range(12):
+            lbl, is_good = HORA_PLANETS[(h_start + 12 + i) % 7]
+            hora_night.append(
+                _make_time_window(
+                    f"HORA_{lbl['id']}",
+                    lbl["te"],
+                    lbl["en"],
+                    sunset_utc + hn_step * i,
+                    sunset_utc + hn_step * (i + 1),
+                    tz,
+                    local_date,
+                    is_good,
+                )
+            )
+        gn_step = (next_sunrise_utc - sunset_utc) / 8
+        for i, seg_key in enumerate(GOWRI_NIGHT_BY_WEEKDAY[wd]):
+            lbl, is_good = GOWRI_SEGMENTS[seg_key]
+            gowri_night.append(
+                _make_time_window(
+                    lbl["id"],
+                    lbl["te"],
+                    lbl["en"],
+                    sunset_utc + gn_step * i,
+                    sunset_utc + gn_step * (i + 1),
+                    tz,
+                    local_date,
+                    is_good,
+                )
+            )
+
+    return hora_day, hora_night, gowri_day, gowri_night
 
 
 def _format_transitions(
@@ -262,6 +451,14 @@ def _compute_daily_panchangam_raw(
         day_end_utc=day_end_utc,
         tz=tz,
     )
+    hora_day, hora_night, gowri_day, gowri_night = _calculate_hora_and_gowri(
+        local_date=local_date,
+        sunrise_utc=sunrise_utc,
+        sunset_utc=sunset_utc,
+        next_sunrise_utc=next_events["sunrise_utc"],
+        tz=tz,
+    )
+    chandrashtama = RASHIS[((sunrise_snap["rashi_number"] - 1) + 5) % 12]
 
     wd = WEEKDAYS[_sun_weekday_idx(local_date)]
 
@@ -294,6 +491,8 @@ def _compute_daily_panchangam_raw(
         sunrise_tithi=BilingualLabel(**sunrise_snap["tithi"]),
         sunrise_nakshatra=BilingualLabel(**sunrise_snap["nakshatra"]),
         sunrise_nakshatra_pada=sunrise_snap["nakshatra_pada"],
+        sunrise_rashi=BilingualLabel(**sunrise_snap["rashi"]),
+        chandrashtama_rashi=BilingualLabel(**chandrashtama),
         sunrise_yoga=BilingualLabel(**sunrise_snap["yoga"]),
         sunrise_karana=BilingualLabel(**sunrise_snap["karana"]),
         tithi_transitions=_format_transitions(tithi_wins, tz, local_date),
@@ -301,6 +500,10 @@ def _compute_daily_panchangam_raw(
         yoga_transitions=_format_transitions(yoga_wins, tz, local_date),
         karana_transitions=_format_transitions(karana_wins, tz, local_date),
         timings=timings,
+        hora_day=hora_day,
+        hora_night=hora_night,
+        gowri_day=gowri_day,
+        gowri_night=gowri_night,
     ).model_dump()
 
 
@@ -335,6 +538,7 @@ def get_daily_panchangam(
             base.current_tithi = BilingualLabel(**cur_snap["tithi"])
             base.current_nakshatra = BilingualLabel(**cur_snap["nakshatra"])
             base.current_nakshatra_pada = cur_snap["nakshatra_pada"]
+            base.current_rashi = BilingualLabel(**cur_snap["rashi"])
             base.current_yoga = BilingualLabel(**cur_snap["yoga"])
             base.current_karana = BilingualLabel(**cur_snap["karana"])
 

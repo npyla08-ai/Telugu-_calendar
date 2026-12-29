@@ -65,6 +65,9 @@ class DailyTimings(BaseModel):
     yamagandam: Optional[TimeWindow] = None
     gulika_kalam: Optional[TimeWindow] = None
     abhijit_muhurtham: Optional[TimeWindow] = None
+    brahma_muhurtham: Optional[TimeWindow] = None
+    pradosha_kalam: Optional[TimeWindow] = None
+    nishita_muhurtham: Optional[TimeWindow] = None
     durmuhurtham: list[TimeWindow] = Field(default_factory=list)
     varjyam: list[TimeWindow] = Field(default_factory=list)
     amrita_ghadiyalu: list[TimeWindow] = Field(default_factory=list)
@@ -89,11 +92,14 @@ class PanchangamData(BaseModel):
     sunrise_tithi: BilingualLabel
     sunrise_nakshatra: BilingualLabel
     sunrise_nakshatra_pada: int
+    sunrise_rashi: Optional[BilingualLabel] = None
+    chandrashtama_rashi: Optional[BilingualLabel] = None
     sunrise_yoga: BilingualLabel
     sunrise_karana: BilingualLabel
     current_tithi: Optional[BilingualLabel] = None
     current_nakshatra: Optional[BilingualLabel] = None
     current_nakshatra_pada: Optional[int] = None
+    current_rashi: Optional[BilingualLabel] = None
     current_yoga: Optional[BilingualLabel] = None
     current_karana: Optional[BilingualLabel] = None
     tithi_transitions: list[TransitionWindow]
@@ -101,6 +107,10 @@ class PanchangamData(BaseModel):
     yoga_transitions: list[TransitionWindow]
     karana_transitions: list[TransitionWindow]
     timings: DailyTimings
+    hora_day: list[TimeWindow] = Field(default_factory=list)
+    hora_night: list[TimeWindow] = Field(default_factory=list)
+    gowri_day: list[TimeWindow] = Field(default_factory=list)
+    gowri_night: list[TimeWindow] = Field(default_factory=list)
 
 
 class PanchangamResponse(BaseModel):
@@ -120,6 +130,14 @@ class CalendarCell(BaseModel):
     day: int
     in_current_month: bool
     sunrise_tithi: Optional[BilingualLabel] = None
+    tithi_end_local: Optional[str] = None
+    sunrise_nakshatra: Optional[BilingualLabel] = None
+    sunrise_local: Optional[str] = None
+    abhijit_local: Optional[str] = None
+    amrita_local: Optional[str] = None
+    rahu_kalam_local: Optional[str] = None
+    durmuhurtham_local: Optional[str] = None
+    varjyam_local: Optional[str] = None
     tithi_status: Literal["REGULAR", "REPEATED", "SKIPPED_AT_SUNRISE"] = "REGULAR"
     paksham: Optional[BilingualLabel] = None
     masam: Optional[BilingualLabel] = None

@@ -4,8 +4,10 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
+import { formatAnyLocalTimesTo12h, formatTime12h } from "@/lib/timeFormat";
 import {
   buildWholeYearPrintableHtml,
+  classifyMonthDayQualities,
   mergeMembersWithEvents,
 } from "@/lib/printableCalendar";
 import { LiveLunarClock } from "@/components/lunar-clock/LiveLunarClock";
@@ -213,6 +215,24 @@ export function CalendarDashboard() {
     [familyEventsByDate, selectedDate]
   );
 
+  const todayIso = useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}-${String(now.getDate()).padStart(2, "0")}`;
+  }, []);
+
+  const shiftSelectedDate = (deltaDays: number) => {
+    const parts = selectedDate.split("-").map(Number);
+    if (parts.length !== 3) return;
+    const next = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
+    const nextIso = next.toISOString().slice(0, 10);
+    setSelectedDate(nextIso);
+    setViewYear(next.getUTCFullYear());
+    setViewMonth(next.getUTCMonth() + 1);
+  };
+
   const shiftMonth = (delta: number) => {
     if (mode === "gregorian") {
       const d = new Date(viewYear, viewMonth - 1 + delta, 1);
@@ -393,6 +413,242 @@ export function CalendarDashboard() {
       </span>
     );
 
+  const renderPrintedMonthFloatingCards = (
+    yearNum: number,
+    monthNum: number,
+    cellsList: GregorianCalendarResponse["cells"],
+    yearFestivals: FestivalsResponse["festivals"],
+    eventsList: FamilyCalendarEvent[],
+    membersList: FamilyMember[]
+  ) => {
+    const prefix = `${yearNum}-${String(monthNum).padStart(2, "0")}`;
+    const monthEvents = eventsList.filter((ev) =>
+      ev.gregorian_date.startsWith(prefix)
+    );
+    const monthFestivals = yearFestivals.filter((f) =>
+      f.gregorian_date.startsWith(prefix)
+    );
+    const { goodDays, cautionDays } = classifyMonthDayQualities(cellsList);
+
+    const byMember = new Map<
+      string,
+      { member?: FamilyMember; events: FamilyCalendarEvent[] }
+    >();
+    for (const ev of monthEvents) {
+      const cur = byMember.get(ev.member_id) || {
+        member: membersList.find((m) => m.id === ev.member_id),
+        events: [],
+      };
+      cur.events.push(ev);
+      byMember.set(ev.member_id, cur);
+    }
+
+    return (
+      <div className="print-only mt-2.5">
+        <div
+          className="grid gap-2.5"
+          style={{
+            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+          }}
+        >
+          {Array.from(byMember.entries()).map(([mid, group]) => {
+            const first = group.events[0];
+            const m = group.member;
+            const photo = m?.photo_data_url || first.photo_data_url;
+            const name = m?.name || first.member_name;
+            const rel = m?.relationship || first.relationship;
+            return (
+              <article
+                key={`pmb-${prefix}-${mid}`}
+                className="print-avoid-break flex items-start gap-2.5 rounded-xl p-2 text-[9.5px]"
+                style={{
+                  border: "1px solid var(--border)",
+                  borderTop: "3px solid var(--accent-primary)",
+                  backgroundColor: "var(--bg-card)",
+                  boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
+                }}
+              >
+                {photo ? (
+                  <img
+                    src={photo}
+                    alt={name}
+                    className="h-[60px] w-[48px] shrink-0 rounded-lg object-cover"
+                    style={{ border: "1.5px solid var(--accent-primary)" }}
+                  />
+                ) : (
+                  <div
+                    className="flex h-[60px] w-[48px] shrink-0 items-center justify-center rounded-lg text-base font-bold"
+                    style={{
+                      backgroundColor: "var(--accent-soft)",
+                      color: "var(--accent-primary)",
+                      border: "1px solid var(--border)",
+                    }}
+                  >
+                    {name.slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1 space-y-0.5 leading-snug">
+                  <div
+                    className="text-[11px] font-bold"
+                    style={{ color: "var(--accent-primary)" }}
+                  >
+                    🎂 {name}{" "}
+                    <span
+                      className="text-[9px] font-normal"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      ({rel})
+                    </span>
+                  </div>
+                  {m && (
+                    <div
+                      className="text-[8.5px]"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      <strong>{tr("జననం:", "Born:")}</strong> {m.birth_date}
+                      {m.birth_time ? ` · ${formatTime12h(m.birth_time)}` : ""}
+                      {m.birth_city ? ` · ${m.birth_city}` : ""}
+                    </div>
+                  )}
+                  <div className="space-y-0.5 pt-0.5">
+                    {group.events.map((ev, idx) => (
+                      <div key={`${mid}-ev-${idx}`} className="text-[9px]">
+                        <strong style={{ color: "var(--accent-primary)" }}>
+                          {ev.gregorian_date}
+                        </strong>{" "}
+                        · {lang === "te" ? ev.telugu_info_te : ev.telugu_info_en}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+          {monthFestivals.length > 0 && (
+            <article
+              className="print-avoid-break rounded-xl p-2 text-[9px]"
+              style={{
+                border: "1px solid var(--border)",
+                borderTop: "3px solid var(--accent-primary)",
+                backgroundColor: "var(--bg-card)",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
+              }}
+            >
+              <div
+                className="mb-1 text-[10px] font-bold"
+                style={{ color: "var(--accent-primary)" }}
+              >
+                ✧ {tr("ఈ నెల పండుగలు", "Festivals This Month")}
+              </div>
+              <div className="space-y-0.5 leading-snug">
+                {monthFestivals.map((f) => (
+                  <div key={`mf-${f.id}-${f.gregorian_date}`}>
+                    <strong style={{ color: "var(--accent-primary)" }}>
+                      {f.gregorian_date.slice(8)}:
+                    </strong>{" "}
+                    {lang === "te" ? f.te : f.en}{" "}
+                    <span style={{ color: "var(--text-secondary)" }}>
+                      ({lang === "te" ? f.telugu_date_text : f.telugu_date_text_en})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </article>
+          )}
+
+          {goodDays.length > 0 && (
+            <article
+              className="print-avoid-break rounded-xl p-2 text-[8.5px]"
+              style={{
+                border: "1px solid var(--border)",
+                borderTop: "3px solid var(--status-success)",
+                backgroundColor: "var(--bg-card)",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
+              }}
+            >
+              <div
+                className="mb-1 text-[10px] font-bold"
+                style={{ color: "var(--status-success)" }}
+              >
+                ✦{" "}
+                {tr(
+                  "ఈ నెల శుభ దినాలు & దిన కాల విభాగాలు",
+                  "Auspicious Days & Timings"
+                )}
+              </div>
+              <div className="space-y-0.5 leading-snug">
+                {goodDays.map((d) => (
+                  <div key={`gd-${d.date}`}>
+                    <strong>
+                      {d.day} ({lang === "te" ? d.tithiTe : d.tithiEn}):
+                    </strong>{" "}
+                    <span style={{ color: "var(--text-secondary)" }}>
+                      {[
+                        d.abhijit
+                          ? `${tr("అభిజిత్", "Abhijit")}: ${d.abhijit}`
+                          : "",
+                        d.amrita
+                          ? `${tr("అమృత", "Amrita")}: ${d.amrita}`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </article>
+          )}
+
+          {cautionDays.length > 0 && (
+            <article
+              className="print-avoid-break rounded-xl p-2 text-[8.5px]"
+              style={{
+                border: "1px solid var(--border)",
+                borderTop: "3px solid var(--status-warning)",
+                backgroundColor: "var(--bg-card)",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
+              }}
+            >
+              <div
+                className="mb-1 text-[10px] font-bold"
+                style={{ color: "var(--status-warning)" }}
+              >
+                ⚠{" "}
+                {tr(
+                  "ఈ నెల జాగ్రత్త దినాలు & దిన కాల విభాగాలు",
+                  "Caution Days & Timings"
+                )}
+              </div>
+              <div className="space-y-0.5 leading-snug">
+                {cautionDays.map((d) => (
+                  <div key={`cd-${d.date}`}>
+                    <strong>
+                      {d.day} ({lang === "te" ? d.tithiTe : d.tithiEn}):
+                    </strong>{" "}
+                    <span style={{ color: "var(--text-secondary)" }}>
+                      {[
+                        d.rahu ? `${tr("రాహు", "Rahu")}: ${d.rahu}` : "",
+                        d.varjyam
+                          ? `${tr("వర్జ్యం", "Varjyam")}: ${d.varjyam}`
+                          : d.durmuhurtham
+                          ? `${tr("దుర్ము", "Dur")}: ${d.durmuhurtham}`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </article>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const renderPassportBirthdaysLastPage = (
     yearLabel: number,
     membersList: FamilyMember[],
@@ -401,25 +657,29 @@ export function CalendarDashboard() {
     const cards = mergeMembersWithEvents(membersList, eventsList, lang);
     if (cards.length === 0) return null;
     return (
-      <section className="print-only print-avoid-break rounded-xl border border-slate-300 p-4">
-        <div className="mb-3 flex items-baseline justify-between border-b border-slate-300 pb-2">
+      <section className="print-only print-avoid-break cal-book-inner">
+        <div className="cal-book-header flex items-baseline justify-between px-4 py-2.5">
           <h2 className="m-0 text-lg font-bold">
             {tr(
               `సేవ్ చేసిన కుటుంబ జన్మదినాలు (${yearLabel})`,
               `Saved Family Birthdays (${yearLabel})`
             )}
           </h2>
-          <span className="text-xs">
+          <span className="text-xs opacity-90">
             {lang === "te" && location.city_te
               ? location.city_te
               : location.city}
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-3 text-xs">
+        <div className="grid grid-cols-3 gap-3 p-3 text-xs">
           {cards.map((mc) => (
             <div
               key={`pp-${mc.member_id}`}
-              className="print-avoid-break flex items-start gap-3 rounded-lg border border-slate-300 p-2.5"
+              className="print-avoid-break flex items-start gap-3 rounded-lg p-2.5"
+              style={{
+                border: "1px solid var(--border)",
+                backgroundColor: "var(--bg-main)",
+              }}
             >
               {mc.photo_data_url ? (
                 <img
@@ -620,371 +880,529 @@ export function CalendarDashboard() {
       >
         {/* Left/Main Calendar Column */}
         <section
-          className={`print-avoid-break cosmic-card p-4 md:p-5 ${
+          className={`print-avoid-break cal-book ${
             savedMembers.length > 0 || familyEvents.length > 0
               ? "print-page-break"
               : ""
           }`}
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="print-only text-xs font-semibold">
-              {yearBannerTitle} ·{" "}
-              {lang === "te" && location.city_te
-                ? location.city_te
-                : location.city}
-            </div>
-            <div className="no-print flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => shiftMonth(-1)}
-                className="cosmic-btn px-3"
-                aria-label={t.controls.prevMonth}
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                onClick={handleToday}
-                className="cosmic-btn text-sm font-medium"
-              >
-                {t.controls.today}
-              </button>
-              <button
-                type="button"
-                onClick={() => shiftMonth(1)}
-                className="cosmic-btn px-3"
-                aria-label={t.controls.nextMonth}
-              >
-                ›
-              </button>
+          <div className="no-print cal-rings" aria-hidden="true">
+            {Array.from({ length: 9 }, (_, i) => (
+              <span key={i} className="cal-ring" />
+            ))}
+          </div>
+
+          <div className="cal-book-inner">
+            <div className="cal-book-header flex flex-wrap items-center justify-between gap-2">
+              <div className="print-only text-xs font-semibold">
+                {yearBannerTitle} ·{" "}
+                {lang === "te" && location.city_te
+                  ? location.city_te
+                  : location.city}
+              </div>
+              <div className="no-print flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(-1)}
+                  className="cosmic-btn px-3"
+                  aria-label={t.controls.prevMonth}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToday}
+                  className="cosmic-btn text-sm font-medium"
+                >
+                  {t.controls.today}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(1)}
+                  className="cosmic-btn px-3"
+                  aria-label={t.controls.nextMonth}
+                >
+                  ›
+                </button>
+              </div>
+
+              {mode === "gregorian" ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div>
+                    <h2 className="m-0 text-lg font-bold leading-tight md:text-2xl">
+                      {monthHeading}
+                    </h2>
+                    {gregData && (
+                      <div className="text-[11px] opacity-90">
+                        {lang === "te"
+                          ? gregData.samvatsaram_summary.te
+                          : gregData.samvatsaram_summary.en}{" "}
+                        · {gregData.masam_summary}
+                      </div>
+                    )}
+                  </div>
+                  <select
+                    aria-label={tr("నెల", "Month")}
+                    value={viewMonth}
+                    onChange={(e) => setViewMonth(Number(e.target.value))}
+                    className="no-print cosmic-input w-auto text-sm"
+                  >
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                      <option key={m} value={m}>
+                        {new Date(2026, m - 1, 1).toLocaleDateString(
+                          lang === "te" ? "te-IN" : "en-US",
+                          { month: "short" }
+                        )}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    aria-label={tr("సంవత్సరం", "Year")}
+                    value={viewYear}
+                    min={1900}
+                    max={2050}
+                    onChange={(e) => {
+                      const y = Number(e.target.value);
+                      if (y >= 1900 && y <= 2050) setViewYear(y);
+                    }}
+                    className="no-print cosmic-input w-24 text-sm"
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label={t.panchangam.masam}
+                    value={teluguMasam}
+                    onChange={(e) => setTeluguMasam(e.target.value)}
+                    className="cosmic-input w-auto text-sm"
+                  >
+                    {TELUGU_MASAMS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {lang === "te" ? m.te : m.en}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="no-print flex min-h-[44px] items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={teluguAdhika}
+                      onChange={(e) => setTeluguAdhika(e.target.checked)}
+                    />
+                    <span>{t.calendar.adhika}</span>
+                  </label>
+                  <input
+                    type="number"
+                    aria-label={tr("సంవత్సరం", "Year")}
+                    value={viewYear}
+                    min={1900}
+                    max={2050}
+                    onChange={(e) => {
+                      const y = Number(e.target.value);
+                      if (y >= 1900 && y <= 2050) setViewYear(y);
+                    }}
+                    className="no-print cosmic-input w-24 text-sm"
+                  />
+                </div>
+              )}
             </div>
 
-            {mode === "gregorian" ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  className="m-0 text-lg font-bold md:text-xl"
-                  style={{ color: "var(--accent-primary)" }}
-                >
-                  {monthHeading}
-                </h2>
-                <select
-                  aria-label={tr("నెల", "Month")}
-                  value={viewMonth}
-                  onChange={(e) => setViewMonth(Number(e.target.value))}
-                  className="no-print cosmic-input w-auto text-sm"
-                >
-                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                    <option key={m} value={m}>
-                      {new Date(2026, m - 1, 1).toLocaleDateString(
-                        lang === "te" ? "te-IN" : "en-US",
-                        { month: "short" }
-                      )}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  aria-label={tr("సంవత్సరం", "Year")}
-                  value={viewYear}
-                  min={1900}
-                  max={2050}
-                  onChange={(e) => {
-                    const y = Number(e.target.value);
-                    if (y >= 1900 && y <= 2050) setViewYear(y);
-                  }}
-                  className="no-print cosmic-input w-24 text-sm"
-                />
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label={t.panchangam.masam}
-                  value={teluguMasam}
-                  onChange={(e) => setTeluguMasam(e.target.value)}
-                  className="cosmic-input w-auto text-sm"
-                >
-                  {TELUGU_MASAMS.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {lang === "te" ? m.te : m.en}
-                    </option>
-                  ))}
-                </select>
-                <label className="no-print flex min-h-[44px] items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={teluguAdhika}
-                    onChange={(e) => setTeluguAdhika(e.target.checked)}
-                  />
-                  <span>{t.calendar.adhika}</span>
-                </label>
-                <input
-                  type="number"
-                  aria-label={tr("సంవత్సరం", "Year")}
-                  value={viewYear}
-                  min={1900}
-                  max={2050}
-                  onChange={(e) => {
-                    const y = Number(e.target.value);
-                    if (y >= 1900 && y <= 2050) setViewYear(y);
-                  }}
-                  className="no-print cosmic-input w-24 text-sm"
+            {calError && (
+              <div className="no-print p-3">
+                <StatusNotice
+                  tone="warning"
+                  message={calError}
+                  actionLabel={t.controls.retry}
+                  onAction={loadCalendar}
                 />
               </div>
             )}
-          </div>
 
-          {calError && (
-            <div className="no-print mb-3">
-              <StatusNotice
-                tone="warning"
-                message={calError}
-                actionLabel={t.controls.retry}
-                onAction={loadCalendar}
-              />
-            </div>
-          )}
-
-          {mode === "gregorian" ? (
-            <div>
-              <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-medium">
-                {t.calendar.weekdays.map((wd) => (
-                  <div
-                    key={wd}
-                    className="py-2"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    {wd}
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-1 grid grid-cols-7 gap-1.5">
-                {gregData?.cells
-                  ? gregData.cells.map((cell, idx) => {
-                      if (!cell.in_current_month) {
-                        return (
-                          <div key={`blank-${idx}`} className="min-h-[88px]" />
-                        );
-                      }
-                      const dayFamEvents =
-                        familyEventsByDate.get(cell.gregorian_date) || [];
-                      return (
-                        <button
-                          key={cell.gregorian_date}
-                          type="button"
-                          onClick={() => setSelectedDate(cell.gregorian_date)}
-                          className="print-month-cell flex min-h-[88px] flex-col justify-between gap-1 rounded-xl px-2 pt-2 pb-2.5 text-left transition-colors"
-                          style={{
-                            border:
-                              selectedDate === cell.gregorian_date
-                                ? "1.5px solid var(--accent-primary)"
-                                : "1px solid var(--border)",
-                            backgroundColor:
-                              selectedDate === cell.gregorian_date
-                                ? "var(--accent-soft)"
-                                : "var(--bg-main)",
-                          }}
-                        >
-                          <div className="flex w-full items-start justify-between gap-1">
-                            <span
-                              className="text-lg font-semibold leading-snug md:text-xl"
-                              style={{
-                                color:
-                                  selectedDate === cell.gregorian_date
-                                    ? "var(--accent-primary)"
-                                    : "var(--text-primary)",
-                              }}
-                            >
-                              {cell.day}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              {dayFamEvents
-                                .filter((fe) => Boolean(fe.photo_data_url))
-                                .slice(0, 2)
-                                .map((fe, fidx) => (
-                                  <span
-                                    key={`top-av-${fe.member_id}-${fidx}`}
-                                    title={lang === "te" ? fe.label_te : fe.label_en}
-                                  >
-                                    {renderFamilyAvatar(fe)}
-                                  </span>
-                                ))}
-                              <span className="flex gap-1 text-[10px]">
-                                {cell.lunar_phase_marker === "POURNAMI" && (
-                                  <span title="Pournami">🌕</span>
-                                )}
-                                {cell.lunar_phase_marker === "AMAVASYA" && (
-                                  <span title="Amavasya">🌑</span>
-                                )}
-                                {cell.festivals.length > 0 && (
-                                  <span
-                                    style={{ color: "var(--accent-primary)" }}
-                                    title={cell.festivals
-                                      .map((f) => (lang === "te" ? f.te : f.en))
-                                      .join(", ")}
-                                  >
-                                    ✧
-                                  </span>
-                                )}
-                                {cell.has_vratham && (
-                                  <span
-                                    style={{ color: "var(--status-success)" }}
-                                    title="Vratham"
-                                  >
-                                    ●
-                                  </span>
-                                )}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="space-y-1">
-                            {dayFamEvents.slice(0, 2).map((fe, fidx) => (
-                              <div
-                                key={`${fe.member_id}-${fidx}`}
-                                className="truncate rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
-                                style={{
-                                  backgroundColor: "var(--accent-soft)",
-                                  color: "var(--accent-primary)",
-                                }}
-                                title={lang === "te" ? fe.label_te : fe.label_en}
-                              >
-                                🎂 {fe.member_name}
-                              </div>
-                            ))}
-                            <span
-                              className="block text-[11px] leading-[1.55] pb-0.5 break-words"
-                              style={{ color: "var(--text-secondary)" }}
-                            >
-                              {cell.sunrise_tithi
-                                ? lang === "te"
-                                  ? cell.sunrise_tithi.te
-                                  : cell.sunrise_tithi.en
-                                : "—"}
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })
-                  : fallbackCells.map((cell, idx) =>
-                      cell === null ? (
-                        <div key={`fb-blank-${idx}`} className="min-h-[88px]" />
-                      ) : (
-                        <button
-                          key={cell.iso}
-                          type="button"
-                          onClick={() => setSelectedDate(cell.iso)}
-                          className="flex min-h-[88px] flex-col justify-between gap-1 rounded-xl px-2 pt-2 pb-2.5 text-left"
-                          style={{
-                            border:
-                              selectedDate === cell.iso
-                                ? "1.5px solid var(--accent-primary)"
-                                : "1px solid var(--border)",
-                            backgroundColor:
-                              selectedDate === cell.iso
-                                ? "var(--accent-soft)"
-                                : "var(--bg-main)",
-                          }}
-                        >
-                          <span className="text-lg font-semibold leading-snug">
-                            {cell.day}
-                          </span>
-                          <span
-                            className="text-[11px] leading-[1.5]"
-                            style={{ color: "var(--text-secondary)" }}
-                          >
-                            {calLoading ? "..." : "—"}
-                          </span>
-                        </button>
-                      )
-                    )}
-              </div>
-            </div>
-          ) : teluguData ? (
-            <div>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span style={{ color: "var(--accent-primary)" }}>
-                  {lang === "te"
-                    ? teluguData.samvatsaram.te
-                    : teluguData.samvatsaram.en}{" "}
-                  ·{" "}
-                  {teluguData.is_adhika_masam ? `${t.calendar.adhika} ` : ""}
-                  {lang === "te" ? teluguData.masam.te : teluguData.masam.en}
-                </span>
-                <span style={{ color: "var(--text-secondary)" }}>
-                  {teluguData.gregorian_start} → {teluguData.gregorian_end} (
-                  {teluguData.days.length} {tr("రోజులు", "days")})
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
-                {teluguData.days.map((d) => {
-                  const dayFamEvents =
-                    familyEventsByDate.get(d.gregorian_date) || [];
-                  return (
-                    <button
-                      key={d.gregorian_date}
-                      type="button"
-                      onClick={() => setSelectedDate(d.gregorian_date)}
-                      className="flex min-h-[92px] flex-col justify-between gap-1 rounded-xl px-2.5 pt-2.5 pb-3 text-left"
+            {mode === "gregorian" ? (
+              <div className="p-2 md:p-3">
+                <div className="cal-weekday-bar grid grid-cols-7 rounded-lg text-center text-xs font-semibold">
+                  {t.calendar.weekdays.map((wd, wIdx) => (
+                    <div
+                      key={wd}
+                      className="py-2"
                       style={{
-                        border:
-                          selectedDate === d.gregorian_date
-                            ? "1.5px solid var(--accent-primary)"
-                            : "1px solid var(--border)",
-                        backgroundColor:
-                          selectedDate === d.gregorian_date
-                            ? "var(--accent-soft)"
-                            : "var(--bg-main)",
+                        color: wIdx === 0 ? "var(--accent-gold)" : undefined,
                       }}
                     >
-                      <div className="flex items-center justify-between text-xs">
-                        <span style={{ color: "var(--text-secondary)" }}>
-                          {d.gregorian_date}
-                        </span>
-                        {d.is_repeated && (
-                          <span
-                            title={t.calendar.repeated}
-                            style={{ color: "var(--status-warning)" }}
+                      {wd}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-1.5 grid grid-cols-7 gap-1.5">
+                  {gregData?.cells
+                    ? gregData.cells.map((cell, idx) => {
+                        if (!cell.in_current_month) {
+                          return (
+                            <div
+                              key={`blank-${idx}`}
+                              className="min-h-[108px] rounded-xl opacity-35"
+                              style={{ backgroundColor: "var(--bg-main)" }}
+                            />
+                          );
+                        }
+                        const dayFamEvents =
+                          familyEventsByDate.get(cell.gregorian_date) || [];
+                        const isSelected = selectedDate === cell.gregorian_date;
+                        const isToday = todayIso === cell.gregorian_date;
+                        const hasFest = cell.festivals.length > 0;
+                        const endStr = cell.tithi_end_local
+                          ? formatAnyLocalTimesTo12h(cell.tithi_end_local)
+                          : null;
+
+                        return (
+                          <button
+                            key={cell.gregorian_date}
+                            type="button"
+                            onClick={() => setSelectedDate(cell.gregorian_date)}
+                            className="print-month-cell cal-cell flex min-h-[108px] flex-col justify-between gap-1 rounded-xl px-2 pt-1.5 pb-2.5 text-left"
+                            style={{
+                              border: isSelected
+                                ? "2px solid var(--accent-primary)"
+                                : isToday
+                                ? "2px solid var(--cal-today-border)"
+                                : "1px solid var(--border)",
+                              backgroundColor: isSelected
+                                ? "var(--accent-soft)"
+                                : isToday
+                                ? "var(--cal-today-bg)"
+                                : hasFest
+                                ? "var(--cal-fest-bg)"
+                                : "var(--bg-main)",
+                            }}
                           >
-                            +
-                          </span>
-                        )}
-                      </div>
-                      <div
-                        className="text-sm font-semibold leading-[1.5]"
-                        style={{ color: "var(--accent-primary)" }}
+                            <div className="flex w-full items-start justify-between gap-1">
+                              <span
+                                className="text-lg font-bold leading-none md:text-xl"
+                                style={{
+                                  color: isSelected
+                                    ? "var(--accent-primary)"
+                                    : idx % 7 === 0
+                                    ? "var(--status-error)"
+                                    : "var(--text-primary)",
+                                }}
+                              >
+                                {cell.day}
+                              </span>
+                              <div className="flex flex-wrap items-center justify-end gap-1">
+                                {dayFamEvents
+                                  .filter((fe) => Boolean(fe.photo_data_url))
+                                  .slice(0, 2)
+                                  .map((fe, fidx) => (
+                                    <span
+                                      key={`top-av-${fe.member_id}-${fidx}`}
+                                      title={lang === "te" ? fe.label_te : fe.label_en}
+                                    >
+                                      {renderFamilyAvatar(fe)}
+                                    </span>
+                                  ))}
+                                {cell.lunar_phase_marker === "POURNAMI" && (
+                                  <span
+                                    className="rounded-full px-1.5 py-0.5 text-[9px] font-bold"
+                                    style={{
+                                      backgroundColor: "var(--accent-gold)",
+                                      color: "#2B1016",
+                                    }}
+                                    title={tr("పూర్ణిమ", "Pournami")}
+                                  >
+                                    {tr("పౌర్ణమి", "Full")}
+                                  </span>
+                                )}
+                                {cell.lunar_phase_marker === "AMAVASYA" && (
+                                  <span
+                                    className="rounded-full px-1.5 py-0.5 text-[9px] font-bold"
+                                    style={{
+                                      backgroundColor: "var(--text-primary)",
+                                      color: "var(--bg-main)",
+                                    }}
+                                    title={tr("అమావాస్య", "Amavasya")}
+                                  >
+                                    {tr("అమా", "New")}
+                                  </span>
+                                )}
+                                {cell.lunar_phase_marker === "EKADASHI" && (
+                                  <span
+                                    className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold"
+                                    style={{
+                                      backgroundColor: "rgba(46, 125, 87, 0.16)",
+                                      color: "var(--status-success)",
+                                    }}
+                                    title={tr("ఏకాదశి", "Ekadashi")}
+                                  >
+                                    {tr("ఏకాదశి", "Ekad")}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="space-y-0.5">
+                              {dayFamEvents.slice(0, 2).map((fe, fidx) => (
+                                <div
+                                  key={`${fe.member_id}-${fidx}`}
+                                  className="truncate rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                                  style={{
+                                    backgroundColor: "var(--accent-soft)",
+                                    color: "var(--accent-primary)",
+                                  }}
+                                  title={lang === "te" ? fe.label_te : fe.label_en}
+                                >
+                                  🎂 {fe.member_name}
+                                </div>
+                              ))}
+                              {cell.festivals.slice(0, 2).map((f) => (
+                                <div
+                                  key={f.id}
+                                  className="truncate text-[10px] font-bold"
+                                  style={{ color: "var(--accent-primary)" }}
+                                  title={lang === "te" ? f.te : f.en}
+                                >
+                                  ✧ {lang === "te" ? f.te : f.en}
+                                </div>
+                              ))}
+                              <span
+                                className="block text-[11px] font-medium leading-[1.45] break-words"
+                                style={{ color: "var(--text-primary)" }}
+                              >
+                                {cell.sunrise_tithi
+                                  ? lang === "te"
+                                    ? cell.sunrise_tithi.te
+                                    : cell.sunrise_tithi.en
+                                  : "—"}
+                              </span>
+                              {endStr && (
+                                <span
+                                  className="hidden text-[9.5px] leading-tight sm:block"
+                                  style={{ color: "var(--text-secondary)" }}
+                                >
+                                  {lang === "te" ? `${endStr} వరకు` : `until ${endStr}`}
+                                </span>
+                              )}
+                              {cell.sunrise_nakshatra && (
+                                <span
+                                  className="block truncate text-[10px] leading-snug"
+                                  style={{ color: "var(--text-secondary)" }}
+                                >
+                                  ★{" "}
+                                  {lang === "te"
+                                    ? cell.sunrise_nakshatra.te
+                                    : cell.sunrise_nakshatra.en}
+                                </span>
+                              )}
+                              {cell.sunrise_local && (
+                                <span
+                                  className="no-print hidden text-[9.5px] opacity-80 md:block"
+                                  style={{ color: "var(--text-secondary)" }}
+                                >
+                                  ☀ {formatTime12h(cell.sunrise_local)}
+                                </span>
+                              )}
+                            </div>
+                            <span className="no-print cal-ear" aria-hidden="true" />
+                          </button>
+                        );
+                      })
+                    : fallbackCells.map((cell, idx) =>
+                        cell === null ? (
+                          <div key={`fb-blank-${idx}`} className="min-h-[108px]" />
+                        ) : (
+                          <button
+                            key={cell.iso}
+                            type="button"
+                            onClick={() => setSelectedDate(cell.iso)}
+                            className="flex min-h-[108px] flex-col justify-between gap-1 rounded-xl px-2 pt-2 pb-2.5 text-left"
+                            style={{
+                              border:
+                                selectedDate === cell.iso
+                                  ? "1.5px solid var(--accent-primary)"
+                                  : "1px solid var(--border)",
+                              backgroundColor:
+                                selectedDate === cell.iso
+                                  ? "var(--accent-soft)"
+                                  : "var(--bg-main)",
+                            }}
+                          >
+                            <span className="text-lg font-semibold leading-snug">
+                              {cell.day}
+                            </span>
+                            <span
+                              className="text-[11px] leading-[1.5]"
+                              style={{ color: "var(--text-secondary)" }}
+                            >
+                              {calLoading ? "..." : "—"}
+                            </span>
+                          </button>
+                        )
+                      )}
+                </div>
+
+                {/* Legend + 12-Month Quick Strip */}
+                <div
+                  className="no-print mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t pt-2.5 text-[11px]"
+                  style={{
+                    borderColor: "var(--border)",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="inline-block h-3 w-3 rounded"
+                      style={{
+                        backgroundColor: "var(--cal-today-bg)",
+                        border: "1.5px solid var(--cal-today-border)",
+                      }}
+                    />
+                    {tr("ఈ రోజు", "Today")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="inline-block h-3 w-3 rounded"
+                      style={{
+                        backgroundColor: "var(--accent-soft)",
+                        border: "1.5px solid var(--accent-primary)",
+                      }}
+                    />
+                    {tr("ఎంచుకున్న రోజు", "Selected")}
+                  </span>
+                  <span>✧ {tr("పండుగ", "Festival")}</span>
+                  <span>🌕 {tr("పౌర్ణమి", "Pournami")}</span>
+                  <span>🌑 {tr("అమావాస్య", "Amavasya")}</span>
+                  <span>★ {tr("నక్షత్రం", "Nakshatra")}</span>
+                </div>
+
+                <div className="no-print mt-2.5 grid grid-cols-4 gap-1.5 sm:grid-cols-6 md:grid-cols-12">
+                  {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => {
+                    const active = m === viewMonth;
+                    const label = new Date(2026, m - 1, 1).toLocaleDateString(
+                      lang === "te" ? "te-IN" : "en-US",
+                      { month: "short" }
+                    );
+                    return (
+                      <button
+                        key={`quick-m-${m}`}
+                        type="button"
+                        onClick={() => setViewMonth(m)}
+                        className="cosmic-btn px-1 py-1 text-center text-xs font-medium"
+                        style={{
+                          minHeight: "34px",
+                          minWidth: "0",
+                          padding: "4px 6px",
+                          backgroundColor: active
+                            ? "var(--accent-primary)"
+                            : "var(--bg-main)",
+                          color: active
+                            ? "var(--bg-main)"
+                            : "var(--text-primary)",
+                          borderColor: active
+                            ? "var(--accent-primary)"
+                            : "var(--border)",
+                        }}
                       >
-                        {lang === "te" ? d.tithi.te : d.tithi.en}
-                      </div>
-                      {dayFamEvents.slice(0, 2).map((fe, fidx) => (
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : teluguData ? (
+              <div className="p-3">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span style={{ color: "var(--accent-primary)" }}>
+                    {lang === "te"
+                      ? teluguData.samvatsaram.te
+                      : teluguData.samvatsaram.en}{" "}
+                    ·{" "}
+                    {teluguData.is_adhika_masam ? `${t.calendar.adhika} ` : ""}
+                    {lang === "te" ? teluguData.masam.te : teluguData.masam.en}
+                  </span>
+                  <span style={{ color: "var(--text-secondary)" }}>
+                    {teluguData.gregorian_start} → {teluguData.gregorian_end} (
+                    {teluguData.days.length} {tr("రోజులు", "days")})
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+                  {teluguData.days.map((d) => {
+                    const dayFamEvents =
+                      familyEventsByDate.get(d.gregorian_date) || [];
+                    return (
+                      <button
+                        key={d.gregorian_date}
+                        type="button"
+                        onClick={() => setSelectedDate(d.gregorian_date)}
+                        className="cal-cell flex min-h-[96px] flex-col justify-between gap-1 rounded-xl px-2.5 pt-2.5 pb-3 text-left"
+                        style={{
+                          border:
+                            selectedDate === d.gregorian_date
+                              ? "2px solid var(--accent-primary)"
+                              : "1px solid var(--border)",
+                          backgroundColor:
+                            selectedDate === d.gregorian_date
+                              ? "var(--accent-soft)"
+                              : "var(--bg-main)",
+                        }}
+                      >
+                        <div className="flex items-center justify-between text-xs">
+                          <span style={{ color: "var(--text-secondary)" }}>
+                            {d.gregorian_date}
+                          </span>
+                          {d.is_repeated && (
+                            <span
+                              title={t.calendar.repeated}
+                              style={{ color: "var(--status-warning)" }}
+                            >
+                              +
+                            </span>
+                          )}
+                        </div>
                         <div
-                          key={`${fe.member_id}-${fidx}`}
-                          className="flex items-center gap-1 text-[10px] font-medium"
+                          className="text-sm font-semibold leading-[1.5]"
                           style={{ color: "var(--accent-primary)" }}
                         >
-                          {fe.photo_data_url ? renderFamilyAvatar(fe) : <span>🎂</span>}
-                          <span className="truncate">{fe.member_name}</span>
+                          {lang === "te" ? d.tithi.te : d.tithi.en}
                         </div>
-                      ))}
-                      <div
-                        className="text-[11px] leading-[1.45]"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        {lang === "te" ? d.paksham.te : d.paksham.en}
-                      </div>
-                    </button>
-                  );
-                })}
+                        {dayFamEvents.slice(0, 2).map((fe, fidx) => (
+                          <div
+                            key={`${fe.member_id}-${fidx}`}
+                            className="flex items-center gap-1 text-[10px] font-medium"
+                            style={{ color: "var(--accent-primary)" }}
+                          >
+                            {fe.photo_data_url ? renderFamilyAvatar(fe) : <span>🎂</span>}
+                            <span className="truncate">{fe.member_name}</span>
+                          </div>
+                        ))}
+                        <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                          <span>{lang === "te" ? d.paksham.te : d.paksham.en}</span>
+                          {d.sunrise_local && <span>{formatTime12h(d.sunrise_local)}</span>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ) : (
-            <div
-              className="py-10 text-center text-sm"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              {calLoading ? t.controls.loading : t.status.noDataFabricated}
-            </div>
-          )}
+            ) : (
+              <div
+                className="py-10 text-center text-sm"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {calLoading ? t.controls.loading : t.status.noDataFabricated}
+              </div>
+            )}
+          </div>
+          {printScope === "month" &&
+            mode === "gregorian" &&
+            gregData?.cells &&
+            renderPrintedMonthFloatingCards(
+              viewYear,
+              viewMonth,
+              gregData.cells,
+              festivalsData?.festivals || [],
+              familyEvents,
+              savedMembers
+            )}
         </section>
 
         {/* Right Contextual Column (hidden when printing calendar) */}
@@ -1042,19 +1460,39 @@ export function CalendarDashboard() {
           <LiveLunarClock />
 
           <section className="cosmic-card p-5">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2
                 className="m-0 text-lg font-bold"
                 style={{ color: "var(--accent-primary)" }}
               >
                 {t.panchangam.title}
               </h2>
-              <span
-                className="text-xs"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {selectedDate}
-              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => shiftSelectedDate(-1)}
+                  className="cosmic-btn px-2 py-1 text-xs"
+                  style={{ minHeight: "30px", minWidth: "30px", padding: "2px 8px" }}
+                  aria-label={tr("మునుపటి రోజు", "Previous day")}
+                >
+                  «
+                </button>
+                <span
+                  className="px-1 text-xs font-medium tabular-nums"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  {selectedDate}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => shiftSelectedDate(1)}
+                  className="cosmic-btn px-2 py-1 text-xs"
+                  style={{ minHeight: "30px", minWidth: "30px", padding: "2px 8px" }}
+                  aria-label={tr("తరువాతి రోజు", "Next day")}
+                >
+                  »
+                </button>
+              </div>
             </div>
 
             {selectedPanchangam?.panchangam ? (
@@ -1086,12 +1524,48 @@ export function CalendarDashboard() {
                         : selectedPanchangam.panchangam.sunrise_karana.en,
                     ],
                     [
+                      tr("చంద్రరాశి", "Chandra Rashi"),
+                      selectedPanchangam.panchangam.sunrise_rashi
+                        ? lang === "te"
+                          ? selectedPanchangam.panchangam.sunrise_rashi.te
+                          : selectedPanchangam.panchangam.sunrise_rashi.en
+                        : "—",
+                    ],
+                    [
+                      tr("చంద్రాష్టమం", "Chandrashtamam"),
+                      selectedPanchangam.panchangam.chandrashtama_rashi
+                        ? lang === "te"
+                          ? selectedPanchangam.panchangam.chandrashtama_rashi.te
+                          : selectedPanchangam.panchangam.chandrashtama_rashi.en
+                        : "—",
+                    ],
+                    [
                       t.panchangam.sunrise,
-                      selectedPanchangam.panchangam.sunrise_local || "—",
+                      formatTime12h(selectedPanchangam.panchangam.sunrise_local) || "—",
                     ],
                     [
                       t.panchangam.sunset,
-                      selectedPanchangam.panchangam.sunset_local || "—",
+                      formatTime12h(selectedPanchangam.panchangam.sunset_local) || "—",
+                    ],
+                    [
+                      t.panchangam.rahuKalam,
+                      selectedPanchangam.panchangam.timings.rahu_kalam
+                        ? `${formatAnyLocalTimesTo12h(
+                            selectedPanchangam.panchangam.timings.rahu_kalam.start_local
+                          )} – ${formatAnyLocalTimesTo12h(
+                            selectedPanchangam.panchangam.timings.rahu_kalam.end_local
+                          )}`
+                        : "—",
+                    ],
+                    [
+                      t.panchangam.abhijit,
+                      selectedPanchangam.panchangam.timings.abhijit_muhurtham
+                        ? `${formatAnyLocalTimesTo12h(
+                            selectedPanchangam.panchangam.timings.abhijit_muhurtham.start_local
+                          )} – ${formatAnyLocalTimesTo12h(
+                            selectedPanchangam.panchangam.timings.abhijit_muhurtham.end_local
+                          )}`
+                        : "—",
                     ],
                   ].map(([k, v]) => (
                     <div
@@ -1105,7 +1579,7 @@ export function CalendarDashboard() {
                       >
                         {k}
                       </span>
-                      <strong className="mt-0.5 block">{v}</strong>
+                      <strong className="mt-0.5 block text-xs sm:text-sm tabular-nums">{v}</strong>
                     </div>
                   ))}
                 </div>
@@ -1272,7 +1746,7 @@ export function CalendarDashboard() {
 
       {/* Print-all (12 months) container rendered when Print Year is triggered */}
       {printScope === "year" && wholeYearBundle && (
-        <div className="print-only">
+        <div className="print-only space-y-4">
           {wholeYearBundle.months.map((m, mIdx) => {
             const hasAfterMonths =
               wholeYearBundle.festivals.length > 0 ||
@@ -1283,124 +1757,221 @@ export function CalendarDashboard() {
             return (
               <section
                 key={`py-month-${m.year}-${m.month}`}
-                className={`print-avoid-break rounded-xl border border-slate-300 p-3 ${
+                className={`print-avoid-break ${
                   shouldBreak ? "print-page-break" : ""
                 }`}
               >
-                <div className="mb-1.5 flex items-baseline justify-between">
+                <div className="cal-book-inner">
+                <div className="cal-book-header flex items-baseline justify-between px-3 py-2">
                   <div>
                     <h2 className="m-0 text-base font-bold">
                       {lang === "te"
                         ? `${m.month_name.te} ${m.year}`
                         : `${m.month_name.en} ${m.year}`}
                     </h2>
-                    <span className="text-[10.5px]">
+                    <span className="text-[10.5px] opacity-90">
                       {lang === "te" && location.city_te
                         ? location.city_te
                         : location.city}{" "}
                       ({location.timezone})
                     </span>
                   </div>
-                  <span className="text-[11px]">
+                  <span className="text-[11px] font-medium opacity-95">
                     {lang === "te"
                       ? m.samvatsaram_summary.te
                       : m.samvatsaram_summary.en}{" "}
                     · {m.masam_summary}
                   </span>
                 </div>
-                <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold">
-                  {t.calendar.weekdays.map((wd) => (
-                    <div key={wd} className="border-b border-slate-300 py-0.5">
-                      {wd}
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-1 grid grid-cols-7 gap-1">
-                  {m.cells.map((cell, cidx) => {
-                    if (!cell.in_current_month) {
+                <div className="p-2">
+                  <div className="cal-weekday-bar grid grid-cols-7 rounded-md text-center text-[11px] font-bold">
+                    {t.calendar.weekdays.map((wd, wIdx) => (
+                      <div
+                        key={wd}
+                        className="py-1"
+                        style={{
+                          color: wIdx === 0 ? "var(--accent-gold)" : undefined,
+                        }}
+                      >
+                        {wd}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-1 grid grid-cols-7 gap-1">
+                    {m.cells.map((cell, cidx) => {
+                      if (!cell.in_current_month) {
+                        return (
+                          <div
+                            key={`py-blank-${m.month}-${cidx}`}
+                            className="print-month-cell rounded-md opacity-30"
+                            style={{ backgroundColor: "var(--bg-main)" }}
+                          />
+                        );
+                      }
+                      const dayFam = wholeYearBundle.familyEvents.filter(
+                        (fe) => fe.gregorian_date === cell.gregorian_date
+                      );
+                      const hasFest = cell.festivals.length > 0;
+                      const endStr = cell.tithi_end_local
+                        ? formatAnyLocalTimesTo12h(cell.tithi_end_local)
+                        : null;
                       return (
                         <div
-                          key={`py-blank-${m.month}-${cidx}`}
-                          className="min-h-[68px]"
-                        />
-                      );
-                    }
-                    const dayFam = wholeYearBundle.familyEvents.filter(
-                      (fe) => fe.gregorian_date === cell.gregorian_date
-                    );
-                    return (
-                      <div
-                        key={`py-cell-${cell.gregorian_date}`}
-                        className="flex min-h-[68px] flex-col justify-between rounded-md border border-slate-300 p-1"
-                      >
-                        <div className="flex items-start justify-between">
-                          <span className="text-xs font-bold">{cell.day}</span>
-                          <span className="text-[10px]">
-                            {cell.lunar_phase_marker === "POURNAMI"
-                              ? "🌕"
-                              : cell.lunar_phase_marker === "AMAVASYA"
-                              ? "🌑"
-                              : ""}
-                          </span>
-                        </div>
-                        <div className="space-y-0.5">
-                          {cell.festivals.map((f) => (
-                            <div
-                              key={f.id}
-                              className="text-[9px] font-semibold leading-tight"
+                          key={`py-cell-${cell.gregorian_date}`}
+                          className="print-month-cell flex flex-col justify-between rounded-md p-1"
+                          style={{
+                            border: "1px solid var(--border)",
+                            backgroundColor: hasFest
+                              ? "var(--cal-fest-bg)"
+                              : "var(--bg-main)",
+                          }}
+                        >
+                          <div className="flex items-start justify-between gap-0.5">
+                            <span
+                              className="text-xs font-bold leading-none"
+                              style={{
+                                color:
+                                  cidx % 7 === 0
+                                    ? "var(--status-error)"
+                                    : "var(--text-primary)",
+                              }}
                             >
-                              ✧ {lang === "te" ? f.te : f.en}
-                            </div>
-                          ))}
-                          {dayFam.map((fe, fidx) => (
-                            <div
-                              key={`${fe.member_id}-${fidx}`}
-                              className="flex items-center gap-1 rounded-full border border-amber-600 px-1 py-0.5 text-[9px] font-semibold"
-                            >
-                              {fe.photo_data_url ? (
-                                <img
-                                  src={fe.photo_data_url}
-                                  alt={fe.member_name}
-                                  className="h-3.5 w-3.5 shrink-0 rounded-full object-cover"
-                                />
-                              ) : (
-                                <span>🎂</span>
+                              {cell.day}
+                            </span>
+                            <div className="flex flex-wrap items-center justify-end gap-0.5">
+                              {cell.lunar_phase_marker === "POURNAMI" && (
+                                <span
+                                  className="rounded-full px-1 py-0 text-[8px] font-bold"
+                                  style={{
+                                    backgroundColor: "var(--accent-gold)",
+                                    color: "#2B1016",
+                                  }}
+                                >
+                                  {tr("పౌర్ణమి", "Full")}
+                                </span>
                               )}
-                              <span className="truncate">{fe.member_name}</span>
+                              {cell.lunar_phase_marker === "AMAVASYA" && (
+                                <span
+                                  className="rounded-full px-1 py-0 text-[8px] font-bold"
+                                  style={{
+                                    backgroundColor: "var(--text-primary)",
+                                    color: "var(--bg-main)",
+                                  }}
+                                >
+                                  {tr("అమా", "New")}
+                                </span>
+                              )}
+                              {cell.lunar_phase_marker === "EKADASHI" && (
+                                <span
+                                  className="rounded-full px-1 py-0 text-[8px] font-semibold"
+                                  style={{
+                                    backgroundColor: "rgba(46, 125, 87, 0.16)",
+                                    color: "var(--status-success)",
+                                  }}
+                                >
+                                  {tr("ఏకాదశి", "Ekad")}
+                                </span>
+                              )}
                             </div>
-                          ))}
-                          <div className="text-[9.5px] leading-[1.35]">
-                            {cell.sunrise_tithi
-                              ? lang === "te"
-                                ? cell.sunrise_tithi.te
-                                : cell.sunrise_tithi.en
-                              : "—"}
+                          </div>
+                          <div className="space-y-0.5">
+                            {dayFam.map((fe, fidx) => (
+                              <div
+                                key={`${fe.member_id}-${fidx}`}
+                                className="flex items-center gap-1 rounded-full px-1 py-0.5 text-[8.5px] font-semibold"
+                                style={{
+                                  backgroundColor: "var(--accent-soft)",
+                                  border: "1px solid var(--accent-primary)",
+                                  color: "var(--accent-primary)",
+                                }}
+                              >
+                                {fe.photo_data_url ? (
+                                  <img
+                                    src={fe.photo_data_url}
+                                    alt={fe.member_name}
+                                    className="h-3.5 w-3.5 shrink-0 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <span>🎂</span>
+                                )}
+                                <span className="truncate">{fe.member_name}</span>
+                              </div>
+                            ))}
+                            {cell.festivals.slice(0, 2).map((f) => (
+                              <div
+                                key={f.id}
+                                className="truncate text-[8.5px] font-bold leading-tight"
+                                style={{ color: "var(--accent-primary)" }}
+                              >
+                                ✧ {lang === "te" ? f.te : f.en}
+                              </div>
+                            ))}
+                            <div
+                              className="text-[9px] font-medium leading-[1.3]"
+                              style={{ color: "var(--text-primary)" }}
+                            >
+                              {cell.sunrise_tithi
+                                ? lang === "te"
+                                  ? cell.sunrise_tithi.te
+                                  : cell.sunrise_tithi.en
+                                : "—"}
+                            </div>
+                            {endStr && (
+                              <div
+                                className="text-[8px] leading-tight"
+                                style={{ color: "var(--text-secondary)" }}
+                              >
+                                {lang === "te" ? `${endStr} వరకు` : `until ${endStr}`}
+                              </div>
+                            )}
+                            {cell.sunrise_nakshatra && (
+                              <div
+                                className="truncate text-[8.5px] leading-tight"
+                                style={{ color: "var(--text-secondary)" }}
+                              >
+                                ★{" "}
+                                {lang === "te"
+                                  ? cell.sunrise_nakshatra.te
+                                  : cell.sunrise_nakshatra.en}
+                              </div>
+                            )}
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
+                </div>
+                {renderPrintedMonthFloatingCards(
+                  m.year,
+                  m.month,
+                  m.cells,
+                  wholeYearBundle.festivals,
+                  wholeYearBundle.familyEvents,
+                  wholeYearBundle.familyMembers
+                )}
               </section>
             );
           })}
 
           {wholeYearBundle.festivals.length > 0 && (
             <section
-              className={`print-avoid-break rounded-xl border border-slate-300 p-4 ${
+              className={`print-avoid-break cal-book-inner ${
                 wholeYearBundle.familyMembers.length > 0 ||
                 wholeYearBundle.familyEvents.length > 0
                   ? "print-page-break"
                   : ""
               }`}
             >
-              <h2 className="m-0 mb-2 text-base font-bold">
-                {tr(
-                  `పండుగలు & వ్రతాలు (${wholeYearBundle.year})`,
-                  `Festivals & Vrathams (${wholeYearBundle.year})`
-                )}
-              </h2>
-              <div className="grid grid-cols-3 gap-x-4 gap-y-1 text-[11px]">
+              <div className="cal-book-header px-3 py-2">
+                <h2 className="m-0 text-base font-bold">
+                  {tr(
+                    `పండుగలు & వ్రతాలు (${wholeYearBundle.year})`,
+                    `Festivals & Vrathams (${wholeYearBundle.year})`
+                  )}
+                </h2>
+              </div>
+              <div className="grid grid-cols-3 gap-x-4 gap-y-1 p-3 text-[11px]">
                 {wholeYearBundle.festivals.map((f) => (
                   <div key={`py-fest-${f.id}-${f.gregorian_date}`}>
                     <strong>{f.gregorian_date}</strong> —{" "}

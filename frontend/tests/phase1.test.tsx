@@ -5,7 +5,7 @@ import { AppProvider } from "@/hooks/useAppContext";
 import { AppShell } from "@/components/layout/AppShell";
 import { LiveLunarClock } from "@/components/lunar-clock/LiveLunarClock";
 import { Time12HourInput } from "@/components/forms/Time12HourInput";
-import { formatTime12h } from "@/lib/timeFormat";
+import { formatAnyLocalTimesTo12h, formatTime12h } from "@/lib/timeFormat";
 import { buildWholeYearPrintableHtml } from "@/lib/printableCalendar";
 
 vi.mock("next/navigation", () => ({
@@ -162,6 +162,8 @@ describe("Phase 1 Frontend Foundation", () => {
               day: 26,
               in_current_month: true,
               sunrise_tithi: { id: "SHUKLA_DASHAMI", te: "శుక్ల దశమి", en: "Shukla Dashami" },
+              abhijit_local: "11:55 - 12:40",
+              amrita_local: "09:10 - 10:42",
               tithi_status: "REGULAR",
               paksham: { id: "SHUKLA", te: "శుక్ల పక్షం", en: "Shukla Paksham" },
               masam: { id: "VAISHAKHAM", te: "వైశాఖం", en: "Vaishakham" },
@@ -205,6 +207,9 @@ describe("Phase 1 Frontend Foundation", () => {
     expect(html).toContain("break-inside: avoid");
     expect(html).toContain('class="last-birthdays-page"');
     expect(html).toContain('class="passport-photo"');
+    expect(html).toContain('class="month-birthdays"');
+    expect(html).toContain('class="float-card good-days-card"');
+    expect(html).toContain("11:55 AM - 12:40 PM");
     expect(html.indexOf('class="month-page"')).toBeLessThan(
       html.indexOf('class="last-birthdays-page"')
     );
@@ -226,6 +231,9 @@ describe("Phase 1 Frontend Foundation", () => {
     expect(periodSelect.value).toBe("PM");
     expect(formatTime12h("14:45")).toBe("02:45 PM");
     expect(formatTime12h("00:15")).toBe("12:15 AM");
+    expect(formatAnyLocalTimesTo12h("2026-12-30 14:58:10")).toBe(
+      "2026-12-30 02:58 PM"
+    );
 
     fireEvent.change(hourSelect, { target: { value: "12" } });
     expect(onChange).toHaveBeenLastCalledWith("12:45");

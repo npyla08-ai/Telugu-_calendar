@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { formatAnyLocalTimesTo12h } from "@/lib/timeFormat";
 import { useApp } from "@/hooks/useAppContext";
 import { StatusNotice } from "@/components/shared/StatusNotice";
 import type { LunarClockResponse } from "@/types/calendar";
@@ -306,7 +307,7 @@ export function LiveLunarClock() {
                 {t.lunarClock.start}
               </span>
               <strong className="mt-1 block font-semibold">
-                {state.data.tithi_start_local}
+                {formatAnyLocalTimesTo12h(state.data.tithi_start_local)}
               </strong>
             </div>
             <div
@@ -317,7 +318,7 @@ export function LiveLunarClock() {
                 {t.lunarClock.end}
               </span>
               <strong className="mt-1 block font-semibold">
-                {state.data.tithi_end_local}
+                {formatAnyLocalTimesTo12h(state.data.tithi_end_local)}
               </strong>
             </div>
           </div>

@@ -17,7 +17,7 @@ import type {
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
 
-const CACHE_PREFIX = "tk_api_cache_v1:";
+const CACHE_PREFIX = "tk_api_cache_v2:";
 const memReadCache = new Map<string, { value: unknown; expiresAt: number }>();
 const inflightGets = new Map<string, Promise<unknown>>();
 

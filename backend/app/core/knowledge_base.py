@@ -265,3 +265,58 @@ def samvatsaram_for_shaka_year(shaka_year: int) -> LabelEntry:
 
 def ruthuvu_for_masam_index(masam_index_0: int) -> LabelEntry:
     return RUTHUVULU[(masam_index_0 // 2) % 6]
+
+
+# Chaldean planetary Hora order: Sun, Venus, Mercury, Moon, Saturn, Jupiter, Mars
+HORA_PLANETS: list[tuple[LabelEntry, bool]] = [
+    ({"id": "SUN", "te": "రవి", "en": "Sun"}, False),
+    ({"id": "VENUS", "te": "శుక్ర", "en": "Venus"}, True),
+    ({"id": "MERCURY", "te": "బుధ", "en": "Mercury"}, True),
+    ({"id": "MOON", "te": "చంద్ర", "en": "Moon"}, True),
+    ({"id": "SATURN", "te": "శని", "en": "Saturn"}, False),
+    ({"id": "JUPITER", "te": "గురు", "en": "Jupiter"}, True),
+    ({"id": "MARS", "te": "కుజ", "en": "Mars"}, False),
+]
+
+# Weekday (Sun=0..Sat=6) -> starting index in HORA_PLANETS at local sunrise
+HORA_WEEKDAY_START_IDX: dict[int, int] = {
+    0: 0,  # Sunday -> Sun
+    1: 3,  # Monday -> Moon
+    2: 6,  # Tuesday -> Mars
+    3: 2,  # Wednesday -> Mercury
+    4: 5,  # Thursday -> Jupiter
+    5: 1,  # Friday -> Venus
+    6: 4,  # Saturday -> Saturn
+}
+
+GOWRI_SEGMENTS: dict[str, tuple[LabelEntry, bool]] = {
+    "AMRITA": ({"id": "GOWRI_AMRITA", "te": "అమృత", "en": "Amrita"}, True),
+    "UDYOGA": ({"id": "GOWRI_UDYOGA", "te": "ఉద్యోగ", "en": "Udyoga"}, True),
+    "LABHA": ({"id": "GOWRI_LABHA", "te": "లాభ", "en": "Labha"}, True),
+    "DHANA": ({"id": "GOWRI_DHANA", "te": "ధన", "en": "Dhana"}, True),
+    "SUKHA": ({"id": "GOWRI_SUKHA", "te": "సుఖ", "en": "Sukha"}, True),
+    "ROGA": ({"id": "GOWRI_ROGA", "te": "రోగ", "en": "Roga"}, False),
+    "CHORA": ({"id": "GOWRI_CHORA", "te": "చోర", "en": "Chora"}, False),
+    "VISHA": ({"id": "GOWRI_VISHA", "te": "విష", "en": "Visha"}, False),
+}
+
+# Traditional South Indian / Telugu Gowri Panchangam sequences (Sunday=0..Saturday=6)
+GOWRI_DAY_BY_WEEKDAY: dict[int, list[str]] = {
+    0: ["UDYOGA", "AMRITA", "VISHA", "ROGA", "LABHA", "DHANA", "SUKHA", "CHORA"],
+    1: ["AMRITA", "VISHA", "ROGA", "LABHA", "DHANA", "SUKHA", "CHORA", "UDYOGA"],
+    2: ["ROGA", "LABHA", "DHANA", "SUKHA", "CHORA", "UDYOGA", "AMRITA", "VISHA"],
+    3: ["LABHA", "DHANA", "SUKHA", "CHORA", "UDYOGA", "AMRITA", "VISHA", "ROGA"],
+    4: ["DHANA", "SUKHA", "CHORA", "UDYOGA", "AMRITA", "VISHA", "ROGA", "LABHA"],
+    5: ["SUKHA", "CHORA", "UDYOGA", "AMRITA", "VISHA", "ROGA", "LABHA", "DHANA"],
+    6: ["CHORA", "UDYOGA", "AMRITA", "VISHA", "ROGA", "LABHA", "DHANA", "SUKHA"],
+}
+
+GOWRI_NIGHT_BY_WEEKDAY: dict[int, list[str]] = {
+    0: ["DHANA", "SUKHA", "CHORA", "VISHA", "UDYOGA", "AMRITA", "ROGA", "LABHA"],
+    1: ["SUKHA", "CHORA", "UDYOGA", "AMRITA", "VISHA", "ROGA", "LABHA", "DHANA"],
+    2: ["CHORA", "UDYOGA", "VISHA", "AMRITA", "ROGA", "LABHA", "DHANA", "SUKHA"],
+    3: ["UDYOGA", "AMRITA", "ROGA", "LABHA", "DHANA", "SUKHA", "CHORA", "VISHA"],
+    4: ["AMRITA", "VISHA", "ROGA", "LABHA", "DHANA", "SUKHA", "CHORA", "UDYOGA"],
+    5: ["ROGA", "LABHA", "DHANA", "SUKHA", "CHORA", "UDYOGA", "VISHA", "AMRITA"],
+    6: ["LABHA", "DHANA", "SUKHA", "CHORA", "UDYOGA", "VISHA", "AMRITA", "ROGA"],
+}

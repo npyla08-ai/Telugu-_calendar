@@ -75,11 +75,14 @@ export interface PanchangamData {
   sunrise_tithi: BilingualLabel;
   sunrise_nakshatra: BilingualLabel;
   sunrise_nakshatra_pada: number;
+  sunrise_rashi?: BilingualLabel | null;
+  chandrashtama_rashi?: BilingualLabel | null;
   sunrise_yoga: BilingualLabel;
   sunrise_karana: BilingualLabel;
   current_tithi?: BilingualLabel | null;
   current_nakshatra?: BilingualLabel | null;
   current_nakshatra_pada?: number | null;
+  current_rashi?: BilingualLabel | null;
   current_yoga?: BilingualLabel | null;
   current_karana?: BilingualLabel | null;
   tithi_transitions: TransitionWindow[];
@@ -91,10 +94,17 @@ export interface PanchangamData {
     yamagandam: TimeWindow | null;
     gulika_kalam: TimeWindow | null;
     abhijit_muhurtham: TimeWindow | null;
+    brahma_muhurtham?: TimeWindow | null;
+    pradosha_kalam?: TimeWindow | null;
+    nishita_muhurtham?: TimeWindow | null;
     durmuhurtham: TimeWindow[];
     varjyam: TimeWindow[];
     amrita_ghadiyalu: TimeWindow[];
   };
+  hora_day?: TimeWindow[];
+  hora_night?: TimeWindow[];
+  gowri_day?: TimeWindow[];
+  gowri_night?: TimeWindow[];
 }
 
 export interface PanchangamResponse {
@@ -107,6 +117,14 @@ export interface CalendarCell {
   day: number;
   in_current_month: boolean;
   sunrise_tithi: BilingualLabel | null;
+  tithi_end_local?: string | null;
+  sunrise_nakshatra?: BilingualLabel | null;
+  sunrise_local?: string | null;
+  abhijit_local?: string | null;
+  amrita_local?: string | null;
+  rahu_kalam_local?: string | null;
+  durmuhurtham_local?: string | null;
+  varjyam_local?: string | null;
   tithi_status?: "REGULAR" | "REPEATED" | "SKIPPED_AT_SUNRISE";
   paksham: BilingualLabel | null;
   masam: BilingualLabel | null;

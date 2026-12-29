@@ -28,6 +28,15 @@ def test_panchangam_dec_24_2026_and_ugadi_boundary():
     assert p["sunset_local"] is not None
     assert p["timings"]["rahu_kalam"] is not None
     assert p["timings"]["abhijit_muhurtham"] is not None
+    assert p["timings"]["brahma_muhurtham"] is not None
+    assert p["timings"]["pradosha_kalam"] is not None
+    assert p["timings"]["nishita_muhurtham"] is not None
+    assert p["sunrise_rashi"] is not None
+    assert p["chandrashtama_rashi"] is not None
+    assert len(p["hora_day"]) == 12
+    assert len(p["hora_night"]) == 12
+    assert len(p["gowri_day"]) == 8
+    assert len(p["gowri_night"]) == 8
     assert len(p["tithi_transitions"]) >= 1
     assert len(p["nakshatra_transitions"]) >= 1
 
@@ -49,6 +58,13 @@ def test_gregorian_and_telugu_lunar_calendar_including_adhika_jyeshtham_2026():
     cells = [c for c in r_greg.json()["cells"] if c["in_current_month"]]
     assert len(cells) == 31
     assert any(c["is_adhika_masam"] and c["masam"]["id"] == "JYESHTHAM" for c in cells)
+    assert all(
+        c["sunrise_nakshatra"] is not None
+        and c["tithi_end_local"] is not None
+        and c["abhijit_local"] is not None
+        and c["rahu_kalam_local"] is not None
+        for c in cells
+    )
 
     # Telugu lunar month Adhika Jyeshtham 2026
     r_tel = client.get(

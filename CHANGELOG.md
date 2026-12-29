@@ -2,6 +2,14 @@
 
 All notable changes to **తెలుగు కాలమానం (Telugu Kaalamaanam)** will be documented in this file.
 
+## [1.2.0] - 2026-12-29
+### Added & Improved
+- **Wall-Calendar Panchangam Book UI & Traditional Maroon Light Theme:** Upgraded Light Mode (`globals.css`) to a Deep Maroon (`#7A0F1F`) + Turmeric Gold (`#FFB400`) + Warm Cream (`#FFFDF8`) palette (keeping Dark Cosmic `#090F20` + Gold as default), wrapped the monthly calendar in a spiral-ring book frame (`.cal-book`, `.cal-rings`, `.cal-book-header`), added a 12-month quick-jump bar and color legend, and added `Anek Telugu` display typography.
+- **Richer Calendar Cells & 12-Hour Times Everywhere:** Calendar cells now include `sunrise_nakshatra`, `tithi_end_local`, and `sunrise_local` alongside `sunrise_tithi`, Pournami/Amavasya/Ekadashi pills, festivals, and family birthday avatars (`engine_version = "0.3.0"`), with all displayed times converted to 12-hour `AM/PM` across Calendar, Panchangam, Live Lunar Clock, Festivals, Converter, and Birthday Finder.
+- **Extended Daily Panchangam Details:** Added Chandra Rashi, Chandrashtamam, Brahma Muhurtham, Pradosha Kalam, Nishita Muhurtham, Auspicious/Inauspicious grouping, 12-slot Planetary Hora (`Day` + `Night`), 8-slot Gowri Panchangam (`Day` + `Night`), quick `« Prev Day | Today | Next Day »` buttons, and a bilingual Panchangam Guide.
+- **Month-Specific Floating Cards in Print / Download:** Placed standalone floating cards (not trapped inside the calendar container) directly beneath each printed/downloaded month grid showing that specific month's Family Birthdays (photo + details), Month Festivals, Auspicious Days with `దిన కాల విభాగాలు` timings (`అభిజిత్`, `అమృత`), and Caution Days with `దిన కాల విభాగాలు` timings (`రాహుకాలం`, `వర్జ్యం` / `దుర్ముహూర్తం`) (`engine_version = "0.4.0"`), while keeping the live web UI uncluttered.
+- **Form Overflow Fix:** Moved `.cosmic-input` and `.cosmic-btn` inside `@layer components` in `globals.css` and switched `Time12HourInput` to a constrained CSS Grid layout so all birth-time controls stay strictly within card boundaries.
+
 ## [1.1.5] - 2026-12-29
 ### Added & Improved
 - **12-Hour Cycle Birth & Reference Time Inputs (`Time12HourInput`):** Replaced browser-locale-dependent `<input type="time">` fields in Birthday Finder (`/birthday`), My Family (`/family`), and Date Converter (`/converter`) with an explicit 12-hour (`01–12 : 00–59 AM/PM`) selector and `formatTime12h` display helper.
