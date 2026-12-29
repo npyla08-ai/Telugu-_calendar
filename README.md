@@ -26,7 +26,7 @@
 ## 2. Tech Stack & Rationale
 
 ### Frontend (`frontend/`)
-- **Next.js 15 (App Router) + React 19 + TypeScript**: File-based routing for the 6 active modules, compile-time API contract checking (`src/types/calendar.ts`), and responsive client/server separation.
+- **Next.js 16 (App Router) + React 19 + TypeScript**: File-based routing for the 6 active modules, compile-time API contract checking (`src/types/calendar.ts`), and responsive client/server separation.
 - **Tailwind CSS v4 + CSS Custom Properties (`src/styles/globals.css`)**: Supports runtime Dark/Light switching via `html[data-theme]` without duplicating layout styles, plus `prefers-reduced-motion` accessibility.
 - **Noto Sans Telugu + Inter**: Loaded with generous line-height (`1.4–1.55`) so Telugu subscript conjuncts (`ఒత్తులు`) render without bottom clipping.
 - **Vitest + React Testing Library + jsdom**: Fast unit & component testing.

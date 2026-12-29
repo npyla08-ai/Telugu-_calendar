@@ -4,6 +4,7 @@ All notable changes to **తెలుగు కాలమానం (Telugu Kaalam
 
 ## [1.1.1] - 2026-12-25
 ### Added & Fixed
+- **Security & Dependency Upgrades (`v1.1.3`):** Upgraded frontend dependencies to `next@16.5.3`, `eslint-config-next@16.5.3`, `vitest@5.1.2`, `vite@8`, and `jsdom@29.1.1`, migrated ESLint to flat config (`eslint.config.mjs`), renamed Vitest config to `vitest.config.mts`, and configured `turbopackPluginRuntimeStrategy: "workerThreads"` — resolving all 10 `npm audit` vulnerabilities (`0 vulnerabilities`).
 - **Render Static Site Export (`v1.1.2`):** Enabled `output: "export"`, `trailingSlash: true`, and `images: { unoptimized: true }` in `frontend/next.config.ts` so the frontend deploys as a zero-sleep Render Static Site (`out/`), and updated `render.yaml` CORS regex for `*.onrender.com`.
 - **Production Deployment Readiness:** Added `frontend/.eslintrc.json` (non-interactive ESLint), split test/AGPLv3 dev dependency `pyswisseph` into `backend/requirements-dev.txt`, added `psycopg2-binary` to `backend/requirements.txt`, added `backend/Dockerfile` and `render.yaml` (auto-downloading `de440s.bsp`), normalized `postgres://` / `postgresql://` URLs with dialect-agnostic column migration in `database.py`, and added `CORS_ORIGIN_REGEX` support for Vercel domains.
 
