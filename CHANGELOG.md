@@ -2,6 +2,10 @@
 
 All notable changes to **తెలుగు కాలమానం (Telugu Kaalamaanam)** will be documented in this file.
 
+## [1.1.4] - 2026-12-29
+### Changed
+- **Blank Default Form Inputs:** Removed hardcoded default birth date (`1999-04-26`), relationship (`Family`), and default birthplace city from the Birthday Finder (`/birthday`), Two-Way Date Converter (`/converter`), and My Family (`/family`) forms so users start with blank fields to enter their own details.
+
 ## [1.1.1] - 2026-12-25
 ### Added & Fixed
 - **Security & Dependency Upgrades (`v1.1.3`):** Upgraded frontend dependencies to `next@16.5.3`, `eslint-config-next@16.5.3`, `vitest@5.1.2`, `vite@8`, and `jsdom@29.1.1`, migrated ESLint to flat config (`eslint.config.mjs`), renamed Vitest config to `vitest.config.mts`, and configured `turbopackPluginRuntimeStrategy: "workerThreads"` — resolving all 10 `npm audit` vulnerabilities (`0 vulnerabilities`).

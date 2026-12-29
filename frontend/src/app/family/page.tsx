@@ -49,10 +49,10 @@ export default function FamilyPage() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [relationship, setRelationship] = useState("Family");
-  const [birthDate, setBirthDate] = useState("1999-04-26");
+  const [relationship, setRelationship] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [birthTime, setBirthTime] = useState("");
-  const [birthCity, setBirthCity] = useState(DEFAULT_LOCATIONS[0].city);
+  const [birthCity, setBirthCity] = useState("");
   const [method, setMethod] = useState<"JANMA_TITHI" | "JANMA_NAKSHATRA">(
     "JANMA_TITHI"
   );
@@ -89,10 +89,10 @@ export default function FamilyPage() {
   const resetForm = () => {
     setEditingId(null);
     setName("");
-    setRelationship("Family");
-    setBirthDate("1999-04-26");
+    setRelationship("");
+    setBirthDate("");
     setBirthTime("");
-    setBirthCity(DEFAULT_LOCATIONS[0].city);
+    setBirthCity("");
     setMethod("JANMA_TITHI");
     setAnniversary("");
     setReminders(false);
@@ -105,7 +105,7 @@ export default function FamilyPage() {
     setRelationship(m.relationship);
     setBirthDate(m.birth_date);
     setBirthTime(m.birth_time || "");
-    setBirthCity(m.birth_city || DEFAULT_LOCATIONS[0].city);
+    setBirthCity(m.birth_city || "");
     setMethod(m.birthday_observance_method);
     setAnniversary(m.anniversary_date || "");
     setReminders(m.reminders_enabled);
@@ -136,7 +136,7 @@ export default function FamilyPage() {
         birth_date: birthDate,
         birth_time: birthTime.trim() ? birthTime.trim() : null,
         birth_location_id: loc?.id || null,
-        birth_city: birthCity,
+        birth_city: birthCity.trim() ? birthCity.trim() : null,
         birthday_observance_method: method,
         anniversary_date: anniversary.trim() ? anniversary.trim() : null,
         reminders_enabled: reminders,
@@ -277,6 +277,7 @@ export default function FamilyPage() {
                 id="fm-rel"
                 required
                 maxLength={40}
+                placeholder={tr("ఉదా: తల్లి, సోదరుడు", "e.g. Mother, Brother")}
                 value={relationship}
                 onChange={(e) => setRelationship(e.target.value)}
                 className="cosmic-input"
@@ -321,6 +322,9 @@ export default function FamilyPage() {
                 onChange={(e) => setBirthCity(e.target.value)}
                 className="cosmic-input"
               >
+                <option value="">
+                  {tr("జన్మస్థలం ఎంచుకోండి (ఐచ్ఛికం)", "Select birthplace (optional)")}
+                </option>
                 {DEFAULT_LOCATIONS.map((l) => (
                   <option key={l.id} value={l.city}>
                     {lang === "te" && l.city_te ? l.city_te : l.city}

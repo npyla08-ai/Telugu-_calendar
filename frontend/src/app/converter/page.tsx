@@ -27,7 +27,7 @@ const MASAMS = [
 export default function ConverterPage() {
   const { lang, location, t, tr } = useApp();
   const [direction, setDirection] = useState<"G2T" | "T2G">("G2T");
-  const [gDate, setGDate] = useState("1999-04-26");
+  const [gDate, setGDate] = useState("");
   const [gTime, setGTime] = useState("");
 
   const [tYear, setTYear] = useState(2026);

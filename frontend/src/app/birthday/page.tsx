@@ -13,7 +13,7 @@ import type {
 
 export default function BirthdayPage() {
   const { lang, location, t, tr } = useApp();
-  const [birthDate, setBirthDate] = useState("1999-04-26");
+  const [birthDate, setBirthDate] = useState("");
   const [birthTime, setBirthTime] = useState("");
   const [birthLoc, setBirthLoc] = useState<LocationItem>(location);
   const [tradition, setTradition] = useState<"JANMA_TITHI" | "JANMA_NAKSHATRA">(
