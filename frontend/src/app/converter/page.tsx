@@ -4,8 +4,13 @@ import React, { useState } from "react";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
 import { StatusNotice } from "@/components/shared/StatusNotice";
+import { DateDDMMYYYYInput } from "@/components/forms/DateDDMMYYYYInput";
 import { Time12HourInput } from "@/components/forms/Time12HourInput";
-import { formatAnyLocalTimesTo12h, formatTime12h } from "@/lib/timeFormat";
+import {
+  formatAnyLocalTimesTo12h,
+  formatDateDDMMYYYY,
+  formatTime12h,
+} from "@/lib/timeFormat";
 import type {
   ConverterGregorianResponse,
   ConverterTeluguResponse,
@@ -117,13 +122,11 @@ export default function ConverterPage() {
                   <label htmlFor="conv-gdate" className="mb-1.5 block text-sm font-medium">
                     {tr("ఆంగ్ల తేదీ", "Gregorian Date")}
                   </label>
-                  <input
+                  <DateDDMMYYYYInput
                     id="conv-gdate"
-                    type="date"
                     required
                     value={gDate}
-                    onChange={(e) => setGDate(e.target.value)}
-                    className="cosmic-input"
+                    onChange={setGDate}
                   />
                 </div>
                 <div>
@@ -242,7 +245,7 @@ export default function ConverterPage() {
                 className="m-0 text-lg font-bold"
                 style={{ color: "var(--accent-primary)" }}
               >
-                {g2tRes.gregorian_date} · {formatTime12h(g2tRes.time_used)}
+                {formatDateDDMMYYYY(g2tRes.gregorian_date)} · {formatTime12h(g2tRes.time_used)}
               </h2>
               <div className="grid grid-cols-2 gap-2.5">
                 {[
@@ -309,7 +312,7 @@ export default function ConverterPage() {
                       style={{ border: "1px solid var(--border)" }}
                     >
                       <strong style={{ color: "var(--accent-primary)" }}>
-                        {m.gregorian_date}
+                        {formatDateDDMMYYYY(m.gregorian_date)}
                       </strong>
                       <div className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
                         {lang === "te" ? m.samvatsaram.te : m.samvatsaram.en} ·{" "}

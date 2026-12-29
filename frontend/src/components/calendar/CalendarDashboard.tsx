@@ -4,7 +4,12 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
-import { formatAnyLocalTimesTo12h, formatTime12h } from "@/lib/timeFormat";
+import {
+  formatAnyLocalTimesTo12h,
+  formatDateDDMMYYYY,
+  formatDatesInTextToDDMMYYYY,
+  formatTime12h,
+} from "@/lib/timeFormat";
 import {
   buildWholeYearPrintableHtml,
   classifyMonthDayQualities,
@@ -460,7 +465,7 @@ export function CalendarDashboard() {
             return (
               <article
                 key={`pmb-${prefix}-${mid}`}
-                className="print-avoid-break flex items-start gap-2.5 rounded-xl p-2 text-[9.5px]"
+                className="print-avoid-break flex items-start gap-2.5 rounded-xl p-2.5 text-[11px]"
                 style={{
                   border: "1px solid var(--border)",
                   borderTop: "3px solid var(--accent-primary)",
@@ -472,12 +477,12 @@ export function CalendarDashboard() {
                   <img
                     src={photo}
                     alt={name}
-                    className="h-[60px] w-[48px] shrink-0 rounded-lg object-cover"
+                    className="h-[64px] w-[52px] shrink-0 rounded-lg object-cover"
                     style={{ border: "1.5px solid var(--accent-primary)" }}
                   />
                 ) : (
                   <div
-                    className="flex h-[60px] w-[48px] shrink-0 items-center justify-center rounded-lg text-base font-bold"
+                    className="flex h-[64px] w-[52px] shrink-0 items-center justify-center rounded-lg text-lg font-bold"
                     style={{
                       backgroundColor: "var(--accent-soft)",
                       color: "var(--accent-primary)",
@@ -489,12 +494,12 @@ export function CalendarDashboard() {
                 )}
                 <div className="min-w-0 flex-1 space-y-0.5 leading-snug">
                   <div
-                    className="text-[11px] font-bold"
+                    className="text-[13px] font-bold"
                     style={{ color: "var(--accent-primary)" }}
                   >
                     🎂 {name}{" "}
                     <span
-                      className="text-[9px] font-normal"
+                      className="text-[11px] font-normal"
                       style={{ color: "var(--text-secondary)" }}
                     >
                       ({rel})
@@ -502,21 +507,25 @@ export function CalendarDashboard() {
                   </div>
                   {m && (
                     <div
-                      className="text-[8.5px]"
+                      className="text-[11px]"
                       style={{ color: "var(--text-secondary)" }}
                     >
-                      <strong>{tr("జననం:", "Born:")}</strong> {m.birth_date}
+                      <strong>{tr("జననం:", "Born:")}</strong>{" "}
+                      {formatDateDDMMYYYY(m.birth_date)}
                       {m.birth_time ? ` · ${formatTime12h(m.birth_time)}` : ""}
                       {m.birth_city ? ` · ${m.birth_city}` : ""}
                     </div>
                   )}
                   <div className="space-y-0.5 pt-0.5">
                     {group.events.map((ev, idx) => (
-                      <div key={`${mid}-ev-${idx}`} className="text-[9px]">
+                      <div key={`${mid}-ev-${idx}`} className="text-[11px]">
                         <strong style={{ color: "var(--accent-primary)" }}>
-                          {ev.gregorian_date}
+                          {formatDateDDMMYYYY(ev.gregorian_date)}
                         </strong>{" "}
-                        · {lang === "te" ? ev.telugu_info_te : ev.telugu_info_en}
+                        ·{" "}
+                        {formatDatesInTextToDDMMYYYY(
+                          lang === "te" ? ev.telugu_info_te : ev.telugu_info_en
+                        )}
                       </div>
                     ))}
                   </div>
@@ -527,7 +536,7 @@ export function CalendarDashboard() {
 
           {monthFestivals.length > 0 && (
             <article
-              className="print-avoid-break rounded-xl p-2 text-[9px]"
+              className="print-avoid-break rounded-xl p-2.5 text-[11px]"
               style={{
                 border: "1px solid var(--border)",
                 borderTop: "3px solid var(--accent-primary)",
@@ -536,7 +545,7 @@ export function CalendarDashboard() {
               }}
             >
               <div
-                className="mb-1 text-[10px] font-bold"
+                className="mb-1 text-xs font-bold"
                 style={{ color: "var(--accent-primary)" }}
               >
                 ✧ {tr("ఈ నెల పండుగలు", "Festivals This Month")}
@@ -559,7 +568,7 @@ export function CalendarDashboard() {
 
           {goodDays.length > 0 && (
             <article
-              className="print-avoid-break rounded-xl p-2 text-[8.5px]"
+              className="print-avoid-break rounded-xl p-2.5 text-[11px]"
               style={{
                 border: "1px solid var(--border)",
                 borderTop: "3px solid var(--status-success)",
@@ -568,7 +577,7 @@ export function CalendarDashboard() {
               }}
             >
               <div
-                className="mb-1 text-[10px] font-bold"
+                className="mb-1 text-xs font-bold"
                 style={{ color: "var(--status-success)" }}
               >
                 ✦{" "}
@@ -603,7 +612,7 @@ export function CalendarDashboard() {
 
           {cautionDays.length > 0 && (
             <article
-              className="print-avoid-break rounded-xl p-2 text-[8.5px]"
+              className="print-avoid-break rounded-xl p-2.5 text-[11px]"
               style={{
                 border: "1px solid var(--border)",
                 borderTop: "3px solid var(--status-warning)",
@@ -612,7 +621,7 @@ export function CalendarDashboard() {
               }}
             >
               <div
-                className="mb-1 text-[10px] font-bold"
+                className="mb-1 text-xs font-bold"
                 style={{ color: "var(--status-warning)" }}
               >
                 ⚠{" "}
@@ -702,23 +711,23 @@ export function CalendarDashboard() {
                 </div>
                 <div>
                   <strong>{tr("పుట్టిన తేదీ:", "Birth Date:")}</strong>{" "}
-                  {mc.birth_date}
+                  {formatDateDDMMYYYY(mc.birth_date)}
                 </div>
                 {mc.gregorian_birthday_in_year && (
                   <div>
                     <strong>{yearLabel}:</strong>{" "}
-                    {mc.gregorian_birthday_in_year}
+                    {formatDateDDMMYYYY(mc.gregorian_birthday_in_year)}
                   </div>
                 )}
                 {mc.telugu_birthday_in_year && (
                   <div>
                     <strong>{tr("తెలుగు జన్మదినం:", "Telugu:")}</strong>{" "}
-                    {mc.telugu_birthday_in_year}
+                    {formatDateDDMMYYYY(mc.telugu_birthday_in_year)}
                   </div>
                 )}
                 {mc.telugu_info && (
                   <div className="text-[10.5px] text-slate-600">
-                    {mc.telugu_info}
+                    {formatDatesInTextToDDMMYYYY(mc.telugu_info)}
                   </div>
                 )}
               </div>
@@ -745,7 +754,7 @@ export function CalendarDashboard() {
               className="mt-1 mb-0 text-sm"
               style={{ color: "var(--text-secondary)" }}
             >
-              {selectedDate} ·{" "}
+              {formatDateDDMMYYYY(selectedDate)} ·{" "}
               {lang === "te" && location.city_te
                 ? location.city_te
                 : location.city}{" "}
@@ -894,7 +903,7 @@ export function CalendarDashboard() {
 
           <div className="cal-book-inner">
             <div className="cal-book-header flex flex-wrap items-center justify-between gap-2">
-              <div className="print-only text-xs font-semibold">
+              <div className="print-only text-base font-bold">
                 {yearBannerTitle} ·{" "}
                 {lang === "te" && location.city_te
                   ? location.city_te
@@ -1157,7 +1166,7 @@ export function CalendarDashboard() {
                               {cell.festivals.slice(0, 2).map((f) => (
                                 <div
                                   key={f.id}
-                                  className="truncate text-[10px] font-bold"
+                                  className="truncate text-[10px] font-bold print:text-[11px]"
                                   style={{ color: "var(--accent-primary)" }}
                                   title={lang === "te" ? f.te : f.en}
                                 >
@@ -1165,7 +1174,7 @@ export function CalendarDashboard() {
                                 </div>
                               ))}
                               <span
-                                className="block text-[11px] font-medium leading-[1.45] break-words"
+                                className="block text-[11px] font-medium leading-[1.45] break-words print:text-[12px] print:font-semibold"
                                 style={{ color: "var(--text-primary)" }}
                               >
                                 {cell.sunrise_tithi
@@ -1176,7 +1185,7 @@ export function CalendarDashboard() {
                               </span>
                               {endStr && (
                                 <span
-                                  className="hidden text-[9.5px] leading-tight sm:block"
+                                  className="hidden text-[9.5px] leading-tight sm:block print:block print:text-[10.5px]"
                                   style={{ color: "var(--text-secondary)" }}
                                 >
                                   {lang === "te" ? `${endStr} వరకు` : `until ${endStr}`}
@@ -1184,7 +1193,7 @@ export function CalendarDashboard() {
                               )}
                               {cell.sunrise_nakshatra && (
                                 <span
-                                  className="block truncate text-[10px] leading-snug"
+                                  className="block truncate text-[10px] leading-snug print:text-[11px]"
                                   style={{ color: "var(--text-secondary)" }}
                                 >
                                   ★{" "}
@@ -1347,7 +1356,7 @@ export function CalendarDashboard() {
                       >
                         <div className="flex items-center justify-between text-xs">
                           <span style={{ color: "var(--text-secondary)" }}>
-                            {d.gregorian_date}
+                            {formatDateDDMMYYYY(d.gregorian_date)}
                           </span>
                           {d.is_repeated && (
                             <span
@@ -1481,7 +1490,7 @@ export function CalendarDashboard() {
                   className="px-1 text-xs font-medium tabular-nums"
                   style={{ color: "var(--text-secondary)" }}
                 >
-                  {selectedDate}
+                  {formatDateDDMMYYYY(selectedDate)}
                 </span>
                 <button
                   type="button"
@@ -1630,7 +1639,7 @@ export function CalendarDashboard() {
                         className="text-xs"
                         style={{ color: "var(--text-secondary)" }}
                       >
-                        {f.gregorian_date}
+                        {formatDateDDMMYYYY(f.gregorian_date)}
                       </div>
                     </div>
                     <span
@@ -1709,7 +1718,7 @@ export function CalendarDashboard() {
                             className="text-xs"
                             style={{ color: "var(--text-secondary)" }}
                           >
-                            {ev.gregorian_date} ·{" "}
+                            {formatDateDDMMYYYY(ev.gregorian_date)} ·{" "}
                             {tr("క్యాలెండర్‌లో చూడండి →", "Jump to month →")}
                           </div>
                         </div>
@@ -1762,21 +1771,21 @@ export function CalendarDashboard() {
                 }`}
               >
                 <div className="cal-book-inner">
-                <div className="cal-book-header flex items-baseline justify-between px-3 py-2">
+                <div className="cal-book-header flex items-baseline justify-between px-4 py-2">
                   <div>
-                    <h2 className="m-0 text-base font-bold">
+                    <h2 className="m-0 text-xl font-bold">
                       {lang === "te"
                         ? `${m.month_name.te} ${m.year}`
                         : `${m.month_name.en} ${m.year}`}
                     </h2>
-                    <span className="text-[10.5px] opacity-90">
+                    <span className="text-xs opacity-90">
                       {lang === "te" && location.city_te
                         ? location.city_te
                         : location.city}{" "}
                       ({location.timezone})
                     </span>
                   </div>
-                  <span className="text-[11px] font-medium opacity-95">
+                  <span className="text-xs font-medium opacity-95">
                     {lang === "te"
                       ? m.samvatsaram_summary.te
                       : m.samvatsaram_summary.en}{" "}
@@ -1784,11 +1793,11 @@ export function CalendarDashboard() {
                   </span>
                 </div>
                 <div className="p-2">
-                  <div className="cal-weekday-bar grid grid-cols-7 rounded-md text-center text-[11px] font-bold">
+                  <div className="cal-weekday-bar grid grid-cols-7 rounded-md text-center text-xs font-bold">
                     {t.calendar.weekdays.map((wd, wIdx) => (
                       <div
                         key={wd}
-                        className="py-1"
+                        className="py-1.5"
                         style={{
                           color: wIdx === 0 ? "var(--accent-gold)" : undefined,
                         }}
@@ -1818,7 +1827,7 @@ export function CalendarDashboard() {
                       return (
                         <div
                           key={`py-cell-${cell.gregorian_date}`}
-                          className="print-month-cell flex flex-col justify-between rounded-md p-1"
+                          className="print-month-cell flex flex-col justify-between rounded-md p-1.5"
                           style={{
                             border: "1px solid var(--border)",
                             backgroundColor: hasFest
@@ -1828,7 +1837,7 @@ export function CalendarDashboard() {
                         >
                           <div className="flex items-start justify-between gap-0.5">
                             <span
-                              className="text-xs font-bold leading-none"
+                              className="text-base font-bold leading-none"
                               style={{
                                 color:
                                   cidx % 7 === 0
@@ -1841,7 +1850,7 @@ export function CalendarDashboard() {
                             <div className="flex flex-wrap items-center justify-end gap-0.5">
                               {cell.lunar_phase_marker === "POURNAMI" && (
                                 <span
-                                  className="rounded-full px-1 py-0 text-[8px] font-bold"
+                                  className="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
                                   style={{
                                     backgroundColor: "var(--accent-gold)",
                                     color: "#2B1016",
@@ -1852,7 +1861,7 @@ export function CalendarDashboard() {
                               )}
                               {cell.lunar_phase_marker === "AMAVASYA" && (
                                 <span
-                                  className="rounded-full px-1 py-0 text-[8px] font-bold"
+                                  className="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
                                   style={{
                                     backgroundColor: "var(--text-primary)",
                                     color: "var(--bg-main)",
@@ -1863,7 +1872,7 @@ export function CalendarDashboard() {
                               )}
                               {cell.lunar_phase_marker === "EKADASHI" && (
                                 <span
-                                  className="rounded-full px-1 py-0 text-[8px] font-semibold"
+                                  className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
                                   style={{
                                     backgroundColor: "rgba(46, 125, 87, 0.16)",
                                     color: "var(--status-success)",
@@ -1878,7 +1887,7 @@ export function CalendarDashboard() {
                             {dayFam.map((fe, fidx) => (
                               <div
                                 key={`${fe.member_id}-${fidx}`}
-                                className="flex items-center gap-1 rounded-full px-1 py-0.5 text-[8.5px] font-semibold"
+                                className="flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold"
                                 style={{
                                   backgroundColor: "var(--accent-soft)",
                                   border: "1px solid var(--accent-primary)",
@@ -1889,7 +1898,7 @@ export function CalendarDashboard() {
                                   <img
                                     src={fe.photo_data_url}
                                     alt={fe.member_name}
-                                    className="h-3.5 w-3.5 shrink-0 rounded-full object-cover"
+                                    className="h-4 w-4 shrink-0 rounded-full object-cover"
                                   />
                                 ) : (
                                   <span>🎂</span>
@@ -1900,14 +1909,14 @@ export function CalendarDashboard() {
                             {cell.festivals.slice(0, 2).map((f) => (
                               <div
                                 key={f.id}
-                                className="truncate text-[8.5px] font-bold leading-tight"
+                                className="truncate text-[10.5px] font-bold leading-tight"
                                 style={{ color: "var(--accent-primary)" }}
                               >
                                 ✧ {lang === "te" ? f.te : f.en}
                               </div>
                             ))}
                             <div
-                              className="text-[9px] font-medium leading-[1.3]"
+                              className="text-[12px] font-semibold leading-[1.3]"
                               style={{ color: "var(--text-primary)" }}
                             >
                               {cell.sunrise_tithi
@@ -1918,7 +1927,7 @@ export function CalendarDashboard() {
                             </div>
                             {endStr && (
                               <div
-                                className="text-[8px] leading-tight"
+                                className="text-[10.5px] leading-tight"
                                 style={{ color: "var(--text-secondary)" }}
                               >
                                 {lang === "te" ? `${endStr} వరకు` : `until ${endStr}`}
@@ -1926,7 +1935,7 @@ export function CalendarDashboard() {
                             )}
                             {cell.sunrise_nakshatra && (
                               <div
-                                className="truncate text-[8.5px] leading-tight"
+                                className="truncate text-[10.5px] leading-tight"
                                 style={{ color: "var(--text-secondary)" }}
                               >
                                 ★{" "}
@@ -1964,17 +1973,17 @@ export function CalendarDashboard() {
               }`}
             >
               <div className="cal-book-header px-3 py-2">
-                <h2 className="m-0 text-base font-bold">
+                <h2 className="m-0 text-lg font-bold">
                   {tr(
                     `పండుగలు & వ్రతాలు (${wholeYearBundle.year})`,
                     `Festivals & Vrathams (${wholeYearBundle.year})`
                   )}
                 </h2>
               </div>
-              <div className="grid grid-cols-3 gap-x-4 gap-y-1 p-3 text-[11px]">
+              <div className="grid grid-cols-3 gap-x-4 gap-y-1.5 p-3 text-xs">
                 {wholeYearBundle.festivals.map((f) => (
                   <div key={`py-fest-${f.id}-${f.gregorian_date}`}>
-                    <strong>{f.gregorian_date}</strong> —{" "}
+                    <strong>{formatDateDDMMYYYY(f.gregorian_date)}</strong> —{" "}
                     {lang === "te" ? f.te : f.en}
                   </div>
                 ))}

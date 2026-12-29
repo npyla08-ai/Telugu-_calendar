@@ -3,7 +3,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
-import { formatAnyLocalTimesTo12h, formatTime12h } from "@/lib/timeFormat";
+import {
+  formatAnyLocalTimesTo12h,
+  formatDateDDMMYYYY,
+  formatTime12h,
+} from "@/lib/timeFormat";
+import { DateDDMMYYYYInput } from "@/components/forms/DateDDMMYYYYInput";
 import { StatusNotice } from "@/components/shared/StatusNotice";
 import type {
   PanchangamResponse,
@@ -161,7 +166,7 @@ export default function PanchangamPage() {
               className="mt-1 mb-0 text-sm"
               style={{ color: "var(--text-secondary)" }}
             >
-              {t.panchangam.subtitle} ·{" "}
+              {t.panchangam.subtitle} · {formatDateDDMMYYYY(selectedDate)} ·{" "}
               {lang === "te" && location.city_te
                 ? location.city_te
                 : location.city}
@@ -192,12 +197,12 @@ export default function PanchangamPage() {
             <label htmlFor="panchangam-date" className="sr-only">
               {tr("తేదీ", "Date")}
             </label>
-            <input
+            <DateDDMMYYYYInput
               id="panchangam-date"
-              type="date"
+              required
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="cosmic-input w-auto"
+              onChange={setSelectedDate}
+              className="w-[175px]"
             />
           </div>
         </div>

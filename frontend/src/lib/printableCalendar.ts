@@ -1,4 +1,9 @@
-import { formatAnyLocalTimesTo12h, formatTime12h } from "@/lib/timeFormat";
+import {
+  formatAnyLocalTimesTo12h,
+  formatDateDDMMYYYY,
+  formatDatesInTextToDDMMYYYY,
+  formatTime12h,
+} from "@/lib/timeFormat";
 import type {
   CalendarCell,
   FamilyCalendarEvent,
@@ -317,7 +322,7 @@ export function buildWholeYearPrintableHtml(params: {
           const bornLine = member
             ? `<div class="mb-sub">${escHtml(
                 lang === "te" ? "జననం:" : "Born:"
-              )} ${escHtml(member.birth_date)}${
+              )} ${escHtml(formatDateDDMMYYYY(member.birth_date))}${
                 member.birth_time
                   ? ` · ${escHtml(formatTime12h(member.birth_time))}`
                   : ""
@@ -327,9 +332,11 @@ export function buildWholeYearPrintableHtml(params: {
             .map(
               (ev) =>
                 `<div class="mb-ev"><strong>${escHtml(
-                  ev.gregorian_date
+                  formatDateDDMMYYYY(ev.gregorian_date)
                 )}</strong> · ${escHtml(
-                  lang === "te" ? ev.telugu_info_te : ev.telugu_info_en
+                  formatDatesInTextToDDMMYYYY(
+                    lang === "te" ? ev.telugu_info_te : ev.telugu_info_en
+                  )
                 )}</div>`
             )
             .join("");
@@ -483,7 +490,7 @@ export function buildWholeYearPrintableHtml(params: {
               .map(
                 (f) =>
                   `<div class="fest-row"><strong>${escHtml(
-                    f.gregorian_date
+                    formatDateDDMMYYYY(f.gregorian_date)
                   )}</strong> — ${escHtml(
                     lang === "te" ? f.te : f.en
                   )} <span class="muted">(${escHtml(
@@ -525,11 +532,11 @@ export function buildWholeYearPrintableHtml(params: {
                 }</div>
                     <div><strong>${
                       lang === "te" ? "జన్మ తేదీ:" : "Birth Date:"
-                    }</strong> ${escHtml(mc.birth_date)}</div>
+                    }</strong> ${escHtml(formatDateDDMMYYYY(mc.birth_date))}</div>
                     ${
                       mc.gregorian_birthday_in_year
                         ? `<div><strong>${year}:</strong> ${escHtml(
-                            mc.gregorian_birthday_in_year
+                            formatDateDDMMYYYY(mc.gregorian_birthday_in_year)
                           )}</div>`
                         : ""
                     }
@@ -537,12 +544,16 @@ export function buildWholeYearPrintableHtml(params: {
                       mc.telugu_birthday_in_year
                         ? `<div><strong>${
                             lang === "te" ? "తెలుగు జన్మదినం:" : "Telugu Birthday:"
-                          }</strong> ${escHtml(mc.telugu_birthday_in_year)}</div>`
+                          }</strong> ${escHtml(
+                            formatDateDDMMYYYY(mc.telugu_birthday_in_year)
+                          )}</div>`
                         : ""
                     }
                     ${
                       mc.telugu_info
-                        ? `<div class="muted">${escHtml(mc.telugu_info)}</div>`
+                        ? `<div class="muted">${escHtml(
+                            formatDatesInTextToDDMMYYYY(mc.telugu_info)
+                          )}</div>`
                         : ""
                     }
                   </div>
@@ -566,74 +577,74 @@ export function buildWholeYearPrintableHtml(params: {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Telugu:wght@500;600;700&family=Inter:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&display=swap" />
   <style>
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { margin: 0; padding: 14px; font-family: "Anek Telugu", "Noto Sans Telugu", "Inter", system-ui, sans-serif; color: #2B1016; background: #FFFDF8; }
+    body { margin: 0; padding: 14px; font-family: "Anek Telugu", "Noto Sans Telugu", "Inter", system-ui, sans-serif; color: #2B1016; background: #FFFDF8; font-size: 12px; }
     .topbar { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #7A0F1F; padding-bottom: 10px; margin-bottom: 14px; }
-    h1 { margin: 0; font-size: 22px; color: #7A0F1F; }
-    .muted { color: #6E333C; font-size: 11px; }
+    h1 { margin: 0; font-size: 24px; color: #7A0F1F; }
+    .muted { color: #6E333C; font-size: 12px; }
     .print-btn { background: #7A0F1F; color: #FFD970; border: none; border-radius: 8px; padding: 10px 18px; font-weight: 700; cursor: pointer; font-size: 14px; }
     .month-page { break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; margin-bottom: 20px; }
     .cal-box { border: 1.5px solid rgba(180,118,22,0.35); border-radius: 12px; overflow: hidden; background: #FFFFFF; }
     .summary-page { break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; margin-bottom: 20px; border: 1.5px solid rgba(180,118,22,0.35); border-radius: 12px; overflow: hidden; background: #FFFFFF; }
     .last-birthdays-page { break-inside: avoid; page-break-inside: avoid; border: 1.5px solid rgba(180,118,22,0.35); border-radius: 12px; overflow: hidden; background: #FFFFFF; }
-    .month-head { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 12px; background: linear-gradient(135deg, #7A0F1F, #961A2E); color: #FFD970; }
-    .month-head h2 { margin: 0; font-size: 16px; color: #FFD970; }
-    .head-sub { font-size: 10.5px; color: #FFE8A3; }
-    .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-    .weekdays { margin: 5px 8px 3px; background: #7A1424; color: #FFFDF8; border-radius: 6px; }
-    .wd { text-align: center; font-weight: 700; font-size: 10.5px; padding: 3px 0; }
+    .month-head { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 14px; background: linear-gradient(135deg, #7A0F1F, #961A2E); color: #FFD970; }
+    .month-head h2 { margin: 0; font-size: 19px; color: #FFD970; }
+    .head-sub { font-size: 12px; color: #FFE8A3; }
+    .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .weekdays { margin: 6px 8px 4px; background: #7A1424; color: #FFFDF8; border-radius: 6px; }
+    .wd { text-align: center; font-weight: 700; font-size: 12.5px; padding: 4px 0; }
     .wd-sun { color: #FFB400; }
-    .body-grid { padding: 0 8px 7px; }
-    .cell { min-height: 58px; border: 1px solid rgba(180,118,22,0.28); border-radius: 6px; padding: 2.5px 4px; display: flex; flex-direction: column; justify-content: space-between; gap: 1px; background: #FFFDF8; }
+    .body-grid { padding: 0 8px 8px; }
+    .cell { min-height: 74px; border: 1px solid rgba(180,118,22,0.3); border-radius: 6px; padding: 4px 5px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; background: #FFFDF8; }
     .cell.fest-day { background: #FFF6DC; }
     .cell.blank { border: none; background: transparent; }
     .cell-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 2px; }
-    .day-num { font-size: 12px; font-weight: 700; line-height: 1; }
+    .day-num { font-size: 16px; font-weight: 700; line-height: 1.05; }
     .day-num.sunday { color: #B81D33; }
-    .tag { display: inline-block; border-radius: 999px; padding: 0 4px; font-size: 7.5px; font-weight: 700; line-height: 1.35; }
+    .tag { display: inline-block; border-radius: 999px; padding: 1px 5px; font-size: 10px; font-weight: 700; line-height: 1.3; }
     .tag-full { background: #FFB400; color: #2B1016; }
     .tag-new { background: #2B1016; color: #FFFDF8; }
     .tag-ek { background: #E4F3E8; color: #1D6B3A; }
-    .cell-body { display: flex; flex-direction: column; gap: 0.5px; }
-    .tithi { font-size: 9px; color: #2B1016; font-weight: 600; line-height: 1.25; }
-    .sub, .nak, .sun { font-size: 7.5px; color: #6E333C; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .fest-pill { font-size: 8px; color: #7A0F1F; font-weight: 700; line-height: 1.2; }
-    .fam-pill { display: flex; align-items: center; gap: 3px; background: #FEF3C7; border: 1px solid #B45309; border-radius: 999px; padding: 1px 4px 1px 2px; font-size: 8px; font-weight: 700; color: #78350F; }
-    .avatar { width: 13px; height: 13px; border-radius: 999px; object-fit: cover; flex-shrink: 0; }
+    .cell-body { display: flex; flex-direction: column; gap: 1px; }
+    .tithi { font-size: 12px; color: #2B1016; font-weight: 600; line-height: 1.3; }
+    .sub, .nak, .sun { font-size: 10.5px; color: #6E333C; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fest-pill { font-size: 10.5px; color: #7A0F1F; font-weight: 700; line-height: 1.25; }
+    .fam-pill { display: flex; align-items: center; gap: 3px; background: #FEF3C7; border: 1px solid #B45309; border-radius: 999px; padding: 1px 5px 1px 2px; font-size: 10.5px; font-weight: 700; color: #78350F; }
+    .avatar { width: 15px; height: 15px; border-radius: 999px; object-fit: cover; flex-shrink: 0; }
     .month-birthdays { margin-top: 8px; }
-    .mb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
-    .mb-card { display: flex; align-items: flex-start; gap: 8px; padding: 8px 9px; border: 1px solid rgba(180,118,22,0.32); border-top: 3px solid #7A0F1F; border-radius: 12px; background: #FFFFFF; box-shadow: 0 4px 12px rgba(122,15,31,0.12); break-inside: avoid; page-break-inside: avoid; }
-    .mb-photo { width: 48px; height: 60px; border-radius: 7px; border: 1.5px solid #7A0F1F; object-fit: cover; flex-shrink: 0; }
-    .mb-fallback { background: #FFF3CF; color: #7A0F1F; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; }
-    .mb-meta { min-width: 0; flex: 1; font-size: 9px; line-height: 1.32; }
-    .mb-name { font-size: 10.5px; font-weight: 700; color: #7A0F1F; }
-    .mb-rel { font-weight: 500; color: #6E333C; font-size: 9px; }
-    .mb-sub { color: #6E333C; margin-top: 1px; }
-    .mb-ev { margin-top: 1.5px; }
+    .mb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+    .mb-card { display: flex; align-items: flex-start; gap: 9px; padding: 8px 10px; border: 1px solid rgba(180,118,22,0.32); border-top: 3px solid #7A0F1F; border-radius: 12px; background: #FFFFFF; box-shadow: 0 4px 12px rgba(122,15,31,0.12); break-inside: avoid; page-break-inside: avoid; }
+    .mb-photo { width: 52px; height: 64px; border-radius: 7px; border: 1.5px solid #7A0F1F; object-fit: cover; flex-shrink: 0; }
+    .mb-fallback { background: #FFF3CF; color: #7A0F1F; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
+    .mb-meta { min-width: 0; flex: 1; font-size: 11px; line-height: 1.38; }
+    .mb-name { font-size: 13px; font-weight: 700; color: #7A0F1F; }
+    .mb-rel { font-weight: 500; color: #6E333C; font-size: 11px; }
+    .mb-sub { color: #6E333C; margin-top: 2px; }
+    .mb-ev { margin-top: 2px; }
     .mb-ev strong { color: #7A0F1F; }
-    .float-card { padding: 7px 9px; border: 1px solid rgba(180,118,22,0.32); border-radius: 12px; background: #FFFFFF; box-shadow: 0 4px 12px rgba(122,15,31,0.10); break-inside: avoid; page-break-inside: avoid; }
+    .float-card { padding: 8px 10px; border: 1px solid rgba(180,118,22,0.32); border-radius: 12px; background: #FFFFFF; box-shadow: 0 4px 12px rgba(122,15,31,0.10); break-inside: avoid; page-break-inside: avoid; }
     .month-festivals { border-top: 3px solid #7A0F1F; }
     .good-days-card { border-top: 3px solid #1D6B3A; }
     .caution-days-card { border-top: 3px solid #A6631B; }
-    .fc-title { font-size: 10px; font-weight: 700; margin-bottom: 4px; }
+    .fc-title { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
     .fc-maroon { color: #7A0F1F; }
     .fc-good { color: #1D6B3A; }
     .fc-warn { color: #A6631B; }
-    .fc-list { display: flex; flex-direction: column; gap: 2px; font-size: 8.5px; line-height: 1.3; }
+    .fc-list { display: flex; flex-direction: column; gap: 2.5px; font-size: 11px; line-height: 1.35; }
     .fc-muted { color: #6E333C; }
-    .fc-chips { display: flex; flex-wrap: wrap; gap: 3px; }
-    .fc-chip { display: inline-block; padding: 1px 5px; border-radius: 6px; font-size: 8px; line-height: 1.3; }
+    .fc-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .fc-chip { display: inline-block; padding: 2px 6px; border-radius: 6px; font-size: 10.5px; line-height: 1.3; }
     .chip-good { background: #E8F6ED; color: #14532D; border: 1px solid #9CCFAE; }
     .chip-warn { background: #FFF4E5; color: #7C3F08; border: 1px solid #F0C38E; }
-    .fest-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px; padding: 10px 12px; font-size: 11px; }
+    .fest-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 5px; padding: 10px 14px; font-size: 12px; }
     .fest-row { padding: 3px 0; border-bottom: 1px dashed rgba(180,118,22,0.3); }
     .passport-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 12px; }
     .passport-card { display: flex; gap: 10px; align-items: flex-start; border: 1px solid rgba(180,118,22,0.35); border-radius: 10px; padding: 10px; break-inside: avoid; page-break-inside: avoid; background: #FFFDF8; }
     .passport-photo { width: 84px; height: 108px; border-radius: 6px; border: 1.5px solid #7A0F1F; object-fit: cover; flex-shrink: 0; }
     .passport-fallback { background: #FFF3CF; color: #7A0F1F; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; }
-    .passport-meta { font-size: 11.5px; line-height: 1.45; }
-    .passport-name { font-size: 14px; font-weight: 700; color: #7A0F1F; }
+    .passport-meta { font-size: 12px; line-height: 1.45; }
+    .passport-name { font-size: 14.5px; font-weight: 700; color: #7A0F1F; }
     @media print {
-      @page { size: landscape; margin: 6mm; }
+      @page { size: landscape; margin: 5mm; }
       body { padding: 0; background: #FFFFFF; }
       .topbar { display: none; }
       .month-page, .summary-page { margin-bottom: 0; }

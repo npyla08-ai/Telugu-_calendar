@@ -2,6 +2,13 @@
 
 All notable changes to **తెలుగు కాలమానం (Telugu Kaalamaanam)** will be documented in this file.
 
+## [1.2.1] - 2026-12-29
+### Added & Improved
+- **Sketch Fill Reveal Application Title:** Added `SketchFillTitle` (`frontend/src/components/shared/SketchFillTitle.tsx`) SVG hatch-and-outline animation (`2.7s` reveal) specifically to the application brand title in `AppShell.tsx`, keeping section headings clean.
+- **Legible Print & Download Calendar Typography:** Increased print cell height (`74px`), reduced page margin (`5mm`), allowed full-width printing in `AppShell.tsx`, and scaled up Tithi (`12px`), Nakshatra/end-time (`10.5px`), date numerals (`16px`), floating summary cards, and festival summary fonts across `CalendarDashboard.tsx`, `globals.css`, and `printableCalendar.ts`.
+- **Standardized `DD-MM-YYYY` Date Display & Input (`DateDDMMYYYYInput`):** Added `formatDateDDMMYYYY`, `formatDatesInTextToDDMMYYYY`, `parseDDMMYYYYToIso`, and `DateDDMMYYYYInput` (with built-in native calendar picker button) so all displayed dates, form controls, transition timestamps, and print/download outputs use `DD-MM-YYYY` while keeping canonical `YYYY-MM-DD` API payloads.
+- **Birthday Finder → My Family Save Prefill:** Added a `నా కుటుంబంలో సేవ్ చేయండి →` / `Save to My Family →` action on Birthday Finder (`/birthday`) results that opens `/family` with the calculated birth date, birth time, birthplace, and observance tradition prefilled.
+
 ## [1.2.0] - 2026-12-29
 ### Added & Improved
 - **Wall-Calendar Panchangam Book UI & Traditional Maroon Light Theme:** Upgraded Light Mode (`globals.css`) to a Deep Maroon (`#7A0F1F`) + Turmeric Gold (`#FFB400`) + Warm Cream (`#FFFDF8`) palette (keeping Dark Cosmic `#090F20` + Gold as default), wrapped the monthly calendar in a spiral-ring book frame (`.cal-book`, `.cal-rings`, `.cal-book-header`), added a 12-month quick-jump bar and color legend, and added `Anek Telugu` display typography.

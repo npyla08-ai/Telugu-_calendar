@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useApp } from "@/hooks/useAppContext";
 import { DEFAULT_LOCATIONS } from "@/lib/locations";
 import { api } from "@/lib/api";
+import { SketchFillTitle } from "@/components/shared/SketchFillTitle";
 import type { LocationItem } from "@/types/calendar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -92,9 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ☾
           </span>
           <div>
-            <span className="block text-xl font-bold leading-[1.4] md:text-2xl">
-              {t.appName}
-            </span>
+            <SketchFillTitle text={t.appName} />
             <small
               className="block text-[11px] font-normal"
               style={{ color: "var(--text-secondary)" }}
@@ -228,7 +227,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <main className="mx-auto w-full max-w-[1400px] flex-1 p-4 md:p-6">
+        <main className="mx-auto w-full max-w-[1400px] flex-1 p-4 md:p-6 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

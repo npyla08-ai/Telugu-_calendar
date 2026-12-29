@@ -1,12 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
 import { DEFAULT_LOCATIONS } from "@/lib/locations";
 import { StatusNotice } from "@/components/shared/StatusNotice";
+import { DateDDMMYYYYInput } from "@/components/forms/DateDDMMYYYYInput";
 import { Time12HourInput } from "@/components/forms/Time12HourInput";
-import { formatAnyLocalTimesTo12h, formatTime12h } from "@/lib/timeFormat";
+import {
+  formatAnyLocalTimesTo12h,
+  formatDateDDMMYYYY,
+  formatTime12h,
+} from "@/lib/timeFormat";
 import type {
   BirthdayCalculationResponse,
   LocationItem,
@@ -26,8 +32,34 @@ export default function BirthdayPage() {
     useState<BirthdayCalculationResponse | null>(null);
   const [upcomingResult, setUpcomingResult] =
     useState<UpcomingBirthdayResponse | null>(null);
+  const [submittedInput, setSubmittedInput] = useState<{
+    birthDate: string;
+    birthTime: string;
+    birthCity: string;
+    method: "JANMA_TITHI" | "JANMA_NAKSHATRA";
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const saveToFamilyHref = useMemo(() => {
+    if (!birthResult) return "/family";
+    const src = submittedInput || {
+      birthDate: birthResult.birth_date,
+      birthTime: birthTime.trim(),
+      birthCity: birthLoc.city,
+      method: tradition,
+    };
+    const q = new URLSearchParams({
+      from: "birthday",
+      birth_date: src.birthDate,
+      birth_city: src.birthCity,
+      method: src.method,
+    });
+    if (src.birthTime) {
+      q.set("birth_time", src.birthTime);
+    }
+    return `/family?${q.toString()}`;
+  }, [birthResult, submittedInput, birthTime, birthLoc.city, tradition]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,6 +82,12 @@ export default function BirthdayPage() {
       ]);
       setBirthResult(calcRes);
       setUpcomingResult(upRes);
+      setSubmittedInput({
+        birthDate,
+        birthTime: birthTime.trim(),
+        birthCity: birthLoc.city,
+        method: tradition,
+      });
     } catch {
       setError(t.status.backendUnavailable);
       setBirthResult(null);
@@ -80,13 +118,11 @@ export default function BirthdayPage() {
               <label htmlFor="bd-date" className="mb-1.5 block text-sm font-medium">
                 {t.birthday.birthDate}
               </label>
-              <input
+              <DateDDMMYYYYInput
                 id="bd-date"
-                type="date"
                 required
                 value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
-                className="cosmic-input"
+                onChange={setBirthDate}
               />
             </div>
 
@@ -183,7 +219,7 @@ export default function BirthdayPage() {
                   {tr("తెలుగు జన్మ పత్రం", "Telugu Birth Card")}
                 </h2>
                 <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                  {birthResult.birth_date} ·{" "}
+                  {formatDateDDMMYYYY(birthResult.birth_date)} ·{" "}
                   {birthResult.birth_time_known
                     ? formatTime12h(birthResult.birth_time)
                     : tr("సమయం ఇవ్వలేదు", "Time unknown")}
@@ -345,6 +381,41 @@ export default function BirthdayPage() {
                   </div>
                 </div>
               )}
+
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl p-3.5"
+                style={{
+                  backgroundColor: "var(--accent-soft)",
+                  border: "1px solid var(--accent-primary)",
+                }}
+              >
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="text-sm font-semibold"
+                    style={{ color: "var(--accent-primary)" }}
+                  >
+                    {tr(
+                      "ఈ జన్మదినాన్ని నా కుటుంబంలో సేవ్ చేయండి",
+                      "Save this birthday to My Family"
+                    )}
+                  </div>
+                  <p
+                    className="mt-0.5 mb-0 text-xs"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {tr(
+                      "పుట్టిన తేదీ, సమయం, స్థలం మరియు సంప్రదాయం ఆటోమేటిక్‌గా నింపబడతాయి. పేరు, సంబంధం మరియు ఫోటో జోడించి సేవ్ చేయండి.",
+                      "Birth date, time, place, and tradition will be prefilled. Add name, relationship, and optional photo to save."
+                    )}
+                  </p>
+                </div>
+                <Link
+                  href={saveToFamilyHref}
+                  className="cosmic-btn cosmic-btn-primary inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-xs font-bold no-underline"
+                >
+                  {tr("నా కుటుంబంలో సేవ్ చేయండి →", "Save to My Family →")}
+                </Link>
+              </div>
             </div>
           )}
 
@@ -370,7 +441,7 @@ export default function BirthdayPage() {
                   >
                     <div>
                       <strong style={{ color: "var(--accent-primary)" }}>
-                        {item.gregorian_date}
+                        {formatDateDDMMYYYY(item.gregorian_date)}
                       </strong>
                       <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
                         {lang === "te" ? item.samvatsaram.te : item.samvatsaram.en} ·{" "}

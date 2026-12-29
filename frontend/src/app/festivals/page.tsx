@@ -3,7 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
-import { formatAnyLocalTimesTo12h } from "@/lib/timeFormat";
+import {
+  formatAnyLocalTimesTo12h,
+  formatDateDDMMYYYY,
+  formatDatesInTextToDDMMYYYY,
+} from "@/lib/timeFormat";
 import { StatusNotice } from "@/components/shared/StatusNotice";
 import type { FamilyCalendarEvent, FestivalsResponse } from "@/types/calendar";
 
@@ -195,8 +199,10 @@ export default function FestivalsPage() {
                     {lang === "te" ? ev.label_te : ev.label_en}
                   </div>
                   <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    {ev.gregorian_date} ·{" "}
-                    {lang === "te" ? ev.telugu_info_te : ev.telugu_info_en}
+                    {formatDateDDMMYYYY(ev.gregorian_date)} ·{" "}
+                    {formatDatesInTextToDDMMYYYY(
+                      lang === "te" ? ev.telugu_info_te : ev.telugu_info_en
+                    )}
                   </div>
                 </div>
               </article>
@@ -235,7 +241,7 @@ export default function FestivalsPage() {
                       color: "var(--accent-primary)",
                     }}
                   >
-                    {f.gregorian_date}
+                    {formatDateDDMMYYYY(f.gregorian_date)}
                   </span>
                 </div>
                 <p className="mt-2 mb-2 text-xs font-medium">

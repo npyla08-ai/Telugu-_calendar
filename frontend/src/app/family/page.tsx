@@ -1,13 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/hooks/useAppContext";
 import { api } from "@/lib/api";
 import { DEFAULT_LOCATIONS } from "@/lib/locations";
 import { StatusNotice } from "@/components/shared/StatusNotice";
+import { DateDDMMYYYYInput } from "@/components/forms/DateDDMMYYYYInput";
 import { Time12HourInput } from "@/components/forms/Time12HourInput";
-import { formatTime12h } from "@/lib/timeFormat";
+import {
+  formatDateDDMMYYYY,
+  formatDatesInTextToDDMMYYYY,
+  formatTime12h,
+} from "@/lib/timeFormat";
 import type { FamilyCalendarEvent, FamilyMember } from "@/types/calendar";
 
 async function resizeImageToDataUrl(file: File): Promise<string> {
@@ -61,6 +66,41 @@ export default function FamilyPage() {
   const [anniversary, setAnniversary] = useState("");
   const [reminders, setReminders] = useState(false);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+  const [prefilledFromBirthday, setPrefilledFromBirthday] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const qDate = params.get("birth_date")?.trim() || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(qDate)) return;
+
+    setEditingId(null);
+    setBirthDate(qDate);
+
+    const qTime = params.get("birth_time")?.trim() || "";
+    if (/^\d{2}:\d{2}(:\d{2})?$/.test(qTime)) {
+      setBirthTime(qTime.slice(0, 5));
+    }
+
+    const qCity = params.get("birth_city")?.trim() || "";
+    if (qCity) {
+      const matched = DEFAULT_LOCATIONS.find(
+        (l) => l.city.toLowerCase() === qCity.toLowerCase() || l.id === qCity
+      );
+      if (matched) {
+        setBirthCity(matched.city);
+      }
+    }
+
+    const qMethod = params.get("method")?.trim();
+    if (qMethod === "JANMA_TITHI" || qMethod === "JANMA_NAKSHATRA") {
+      setMethod(qMethod);
+    }
+
+    setPrefilledFromBirthday(true);
+    setTimeout(() => nameInputRef.current?.focus(), 0);
+  }, []);
 
   const loadMembers = useCallback(async () => {
     setLoading(true);
@@ -99,6 +139,7 @@ export default function FamilyPage() {
     setAnniversary("");
     setReminders(false);
     setPhotoDataUrl(null);
+    setPrefilledFromBirthday(false);
   };
 
   const startEdit = (m: FamilyMember) => {
@@ -210,6 +251,18 @@ export default function FamilyPage() {
             )}
           </div>
 
+          {prefilledFromBirthday && !editingId && (
+            <div className="mb-3">
+              <StatusNotice
+                tone="info"
+                message={tr(
+                  "తెలుగు జన్మదిన అన్వేషణ నుండి పుట్టిన తేదీ, సమయం, స్థలం మరియు సంప్రదాయం లోడ్ చేయబడ్డాయి. దయచేసి పేరు, సంబంధం మరియు ఫోటో (ఐచ్ఛికం) నమోదు చేసి సేవ్ చేయండి.",
+                  "Birth details were loaded from Birthday Finder. Please enter Name, Relationship (and optional photo), then save."
+                )}
+              />
+            </div>
+          )}
+
           <form onSubmit={handleSubmitMember} className="space-y-3">
             <div>
               <label htmlFor="fm-photo" className="mb-1 block text-sm">
@@ -262,6 +315,7 @@ export default function FamilyPage() {
                 {t.family.name}
               </label>
               <input
+                ref={nameInputRef}
                 id="fm-name"
                 required
                 maxLength={80}
@@ -290,13 +344,11 @@ export default function FamilyPage() {
               <label htmlFor="fm-dob" className="mb-1 block text-sm">
                 {t.birthday.birthDate}
               </label>
-              <input
+              <DateDDMMYYYYInput
                 id="fm-dob"
-                type="date"
                 required
                 value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
-                className="cosmic-input"
+                onChange={setBirthDate}
               />
             </div>
 
@@ -357,12 +409,10 @@ export default function FamilyPage() {
               <label htmlFor="fm-anniv" className="mb-1 block text-sm">
                 {t.family.anniversary}
               </label>
-              <input
+              <DateDDMMYYYYInput
                 id="fm-anniv"
-                type="date"
                 value={anniversary}
-                onChange={(e) => setAnniversary(e.target.value)}
-                className="cosmic-input"
+                onChange={setAnniversary}
               />
             </div>
 
@@ -473,7 +523,7 @@ export default function FamilyPage() {
                           </div>
                         </td>
                         <td className="py-3 pr-3 tabular-nums">
-                          <div>{m.birth_date}</div>
+                          <div>{formatDateDDMMYYYY(m.birth_date)}</div>
                           {m.birth_time && (
                             <div
                               className="text-xs"
@@ -490,15 +540,17 @@ export default function FamilyPage() {
                                 className="font-medium tabular-nums"
                                 style={{ color: "var(--status-success)" }}
                               >
-                                {teluguBday.gregorian_date}
+                                {formatDateDDMMYYYY(teluguBday.gregorian_date)}
                               </div>
                               <div
                                 className="text-xs"
                                 style={{ color: "var(--text-secondary)" }}
                               >
-                                {lang === "te"
-                                  ? teluguBday.telugu_info_te
-                                  : teluguBday.telugu_info_en}
+                                {formatDatesInTextToDDMMYYYY(
+                                  lang === "te"
+                                    ? teluguBday.telugu_info_te
+                                    : teluguBday.telugu_info_en
+                                )}
                               </div>
                               <Link
                                 href={`/calendar?date=${teluguBday.gregorian_date}`}

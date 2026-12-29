@@ -22,6 +22,10 @@
   --cal-today-border: #DFBD78;
   --cal-fest-bg: rgba(223, 189, 120, 0.08);
   --cal-ring-metal: linear-gradient(180deg, #F5E0A8 0%, #DFBD78 65%, #8E6E2E 100%);
+  --sketch-stroke: #E58C64;
+  --sketch-hatch: #F5EFE4;
+  --sketch-tint: rgba(229, 140, 100, 0.14);
+  --sketch-bar: #E58C64;
 }
 
 html[data-theme="light"] {
@@ -46,6 +50,10 @@ html[data-theme="light"] {
   --cal-today-border: #B37700;
   --cal-fest-bg: #FFF9EB;
   --cal-ring-metal: linear-gradient(180deg, #FFE48A 0%, #FFB400 65%, #9B6500 100%);
+  --sketch-stroke: #7A0F1F;
+  --sketch-hatch: #9E2434;
+  --sketch-tint: rgba(255, 180, 0, 0.22);
+  --sketch-bar: #7A0F1F;
 }
 
 * {
@@ -151,6 +159,57 @@ body {
     border-radius: 0 0 3px 0;
   }
 
+  /* Sketch Fill Reveal (application title only) */
+  .sketch-fallback-title {
+    color: var(--sketch-stroke);
+    -webkit-text-stroke: 0.8px var(--sketch-hatch);
+    paint-order: stroke fill;
+  }
+
+  .sketch-svg-text {
+    font-family: "Anek Telugu", "Noto Sans Telugu", "Inter", system-ui, sans-serif;
+  }
+
+  .sketch-reveal-clip {
+    animation: sketchClipWipe 2.7s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  }
+
+  .sketch-scan-bar {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    width: 2.5px;
+    border-radius: 999px;
+    background-color: var(--sketch-bar);
+    box-shadow: 0 0 8px var(--sketch-bar);
+    pointer-events: none;
+    animation: sketchBarSweep 2.7s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  }
+
+  @keyframes sketchClipWipe {
+    0% {
+      clip-path: inset(0 100% 0 0);
+    }
+    100% {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  @keyframes sketchBarSweep {
+    0% {
+      left: 0%;
+      opacity: 1;
+    }
+    86% {
+      left: 100%;
+      opacity: 1;
+    }
+    100% {
+      left: 100%;
+      opacity: 0;
+    }
+  }
+
   .cosmic-input {
     background-color: var(--bg-main);
     border: 1px solid var(--border);
@@ -213,7 +272,7 @@ select:focus-visible {
 @media print {
   @page {
     size: landscape;
-    margin: 7mm;
+    margin: 5mm;
   }
 
   * {
@@ -244,8 +303,8 @@ select:focus-visible {
   }
 
   .print-month-cell {
-    min-height: 56px !important;
-    padding: 2px 4px !important;
+    min-height: 74px !important;
+    padding: 4px 5px !important;
   }
 
   .print-passport-photo {
@@ -261,7 +320,7 @@ select:focus-visible {
   body {
     background: #ffffff !important;
     color: #1a202c !important;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .cosmic-card,
